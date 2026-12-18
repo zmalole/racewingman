@@ -1,0 +1,25 @@
+[package]
+name = "racewingman"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "racewingman_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["macos-private-api"] }
+tauri-plugin-store = "2"
+tauri-plugin-global-shortcut = "2"
+serde.workspace = true
+serde_json.workspace = true
+race-core.workspace = true
+race-capture.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSPanel", "NSWindow", "NSResponder", "NSGraphics"] }

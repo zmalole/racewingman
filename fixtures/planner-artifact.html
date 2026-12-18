@@ -1,0 +1,1024 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Race plan</title>
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["overlay", "shortcuts"]}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a race roadbook — terse, technical, for the night before the race
+   IDEA: the stage profile from a Grand Tour roadbook, with your own fuel gauge under it
+   PICTURE: big route profile coloured by gradient, numbered climbs, W′ tank line beneath
+   COLOUR and TYPE: white paper / near-black, race yellow for climbs, red for danger, blue for W′; Barlow Condensed + Barlow
+   LAYOUT: title + file buttons, profile, key numbers, climbs table, finish, settings, power curve
+   rev: 2026-12-08 */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1113);--ink:light-dark(#121417,#eceef0);--mut:light-dark(#5d646c,#9aa2ab);--line:light-dark(#e3e6ea,#262a2f);--card:light-dark(#f4f5f7,#171a1e);--y:#ffcc00;--o:#ff8a00;--r:#e5302a;--b:light-dark(#1f5eff,#5b8cff);--g:light-dark(#c9ced4,#3a4047)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0}
+h2{font-size:28px;margin-bottom:12px;text-wrap:balance}
+.band{padding:clamp(20px,3.5vw,48px) max(5vw,16px);max-width:1240px;margin:0 auto}
+.mut{color:var(--mut)}.small{font-size:13px}
+button,select,input{font:inherit;font-size:16px;color:var(--ink)}
+.fig{position:relative}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:600}td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:9em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:8.5em;margin-inline-start:-9em;white-space:normal;color:var(--mut);font-size:13px}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<style>
+.top{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:end;justify-content:space-between;padding-bottom:8px}
+.top h1{font-size:clamp(34px,5vw,52px)}
+.files{display:flex;flex-wrap:wrap;gap:10px}
+.fbtn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 16px;border-radius:10px;border:1.5px solid var(--ink);cursor:pointer;font-weight:600;background:var(--bg)}
+.fbtn.pri{background:var(--ink);color:var(--bg)}
+.fbtn input{position:absolute;width:1px;height:1px;opacity:0}
+.fbtn:focus-within{outline:3px solid var(--b);outline-offset:2px}
+.src{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mut);margin-top:6px}
+.src b{color:var(--ink);font-weight:600}
+.err{color:var(--r);font-weight:600;min-height:0}
+</style>
+<header class="band top">
+  <div>
+    <h1 id="title">Race plan</h1>
+    <div class="src" id="src"></div>
+  </div>
+  <div class="files">
+    <label class="fbtn pri">Route: FIT or GPX<input type="file" id="fRoute" accept=".fit,.gpx"></label>
+    <label class="fbtn">Rides: FIT<input type="file" id="fPow" accept=".fit" multiple></label>
+    <button class="fbtn racebtn" id="raceBtn">Race mode</button>
+    <button class="fbtn" id="hInst" hidden></button>
+  </div>
+  <div class="err" id="err" role="alert"></div>
+</header>
+
+<style>
+.prof{min-height:300px;height:clamp(300px,42vw,440px)}
+.wbal{height:120px;margin-top:4px}
+.cw{position:relative;touch-action:pan-y;cursor:crosshair}
+.cur{position:absolute;top:0;bottom:0;width:0;border-left:1.5px solid var(--ink);pointer-events:none}
+.tip{position:absolute;top:6px;pointer-events:none;background:var(--bg);color:var(--ink);border:1px solid var(--line);box-shadow:0 4px 16px rgb(0 0 0/.15);border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.4;white-space:nowrap;z-index:2}
+.tip b{font-family:"Barlow Condensed",Barlow,sans-serif;font-size:18px}
+.tip i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:0}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mut);margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;vertical-align:-1px;margin-right:5px}
+</style>
+<section class="band" style="padding-top:8px">
+  <div id="cw" class="cw">
+  <div class="fig prof"><svg id="svgP" role="img" aria-label="Route profile"></svg></div>
+  <div class="fig" style="height:40px;margin-top:6px"><svg id="svgT" role="img" aria-label="Tactics along the race"></svg></div>
+  <div class="fig wbal"><svg id="svgW" role="img" aria-label="W′ balance along the race"></svg></div>
+  <div class="cur" id="cur" hidden></div><div class="tip" id="tip" hidden></div>
+  </div>
+  <div class="legend">
+    <span><i style="background:var(--g)"></i>under 2%</span><span><i style="background:var(--y)"></i>2–5%</span><span><i style="background:var(--o)"></i>5–8%</span><span><i style="background:var(--r)"></i>over 8%</span>
+    <span><i style="background:var(--b)"></i>your W′ balance (anaerobic “matches”)</span><span><i style="background:var(--r);opacity:.4"></i>your weak duration, 3–20 min</span>
+  </div>
+</section>
+
+<style>
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.kpi{background:var(--card);border-radius:12px;padding:14px 16px}
+.kpi .num{font-size:clamp(32px,4vw,44px)}
+.kpi .l{font-size:14px;color:var(--mut)}
+.advice{margin-top:20px;max-width:70ch}
+.advice li{margin-bottom:8px}
+</style>
+<section class="band">
+  <div class="kpis" id="kpis"></div>
+  <ol class="advice" id="advice"></ol>
+</section>
+
+<style>
+.risk{display:inline-block;padding:2px 8px;border-radius:6px;font-size:13px;font-weight:600;white-space:nowrap}
+.risk.low{background:light-dark(#e8ecf0,#262a2f)}.risk.mid{background:var(--y);color:#121417}.risk.high{background:var(--r);color:#fff}
+.cn{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--ink);color:var(--bg);font-weight:700;font-size:13px}
+</style>
+<style>.tag{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--c);margin-right:8px;vertical-align:-1px}</style>
+<section class="band">
+  <h2>Plan by kilometre</h2>
+  <table class="stack" id="tPlan"></table>
+</section>
+
+<section class="band">
+  <h2>Key climbs</h2>
+  <p class="mut small" id="climbNote"></p>
+  <table class="stack" id="tClimbs"></table>
+</section>
+
+<style>#tAtk input,#tAtk select{min-height:44px;padding:6px 8px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);width:7em}#tAtk input:focus,#tAtk select:focus{outline:3px solid var(--b);outline-offset:1px}.atkbar{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}</style>
+<section class="band">
+  <h2>My attacks</h2>
+  <p class="mut small" id="atkNote" style="max-width:70ch"></p>
+  <table class="stack" id="tAtk"></table>
+  <div class="atkbar"><button class="reset" id="atkAdd">Add attack</button><button class="reset" id="atkAuto">Suggest from my profile</button></div>
+</section>
+
+<section class="band">
+  <h2>Finish sprint</h2>
+  <p id="sprintTxt" style="max-width:70ch"></p>
+  <div class="scroll"><table id="tSprint"></table></div>
+</section>
+
+<style>
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px 20px}
+.fld label{display:block;font-size:14px;color:var(--mut);margin-bottom:4px}
+.fld input,.fld select{width:100%;min-height:44px;padding:8px 10px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg)}
+.fld input:focus,.fld select:focus{outline:3px solid var(--b);outline-offset:1px}
+.fld .h{font-size:13px;color:var(--mut);margin-top:4px}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px}.chk input{width:22px;height:22px}
+.reset{min-height:44px;padding:8px 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);cursor:pointer}
+</style>
+<section class="band">
+  <h2>Race and rider</h2>
+  <div class="grid">
+    <div class="fld"><label for="pack">Group level, rival FTP (W/kg)</label><input id="pack" type="number" step="0.1" min="1.5" max="6"><div class="h">A typical rider in your category</div></div>
+    <div class="fld"><label for="aggr">Race character</label><select id="aggr"><option value="0.92">Calm</option><option value="1">Normal</option><option value="1.08">Aggressive, with attacks</option></select></div>
+    <div class="fld"><label for="laps">Laps</label><input id="laps" type="number" min="1" max="20" step="1"></div>
+    <div class="fld"><label for="startD">Start surge, s</label><input id="startD" type="number" min="0" max="300" step="5"><div class="h">Big Rouvy fields stay at 50+ km/h for ~3 min before it splits. 0 = no surge</div></div>
+    <div class="fld"><div class="chk"><input type="checkbox" id="draft"><label for="draft" style="margin:0;color:var(--ink)">Drafting on</label></div><div class="h">Untick if the Rouvy race has no drafting</div></div>
+    <div class="fld"><label for="mass">Your weight, kg</label><input id="mass" type="number" step="0.5" min="35" max="150"></div>
+    <div class="fld"><label for="bike">Bike, kg</label><input id="bike" type="number" step="0.5" min="5" max="20"></div>
+    <div class="fld"><label for="cp">CP, W</label><input id="cp" type="number" step="1" min="80" max="600"><div class="h" id="cpH"></div></div>
+    <div class="fld"><label for="wp">W′, kJ</label><input id="wp" type="number" step="0.5" min="5" max="45"></div>
+    <div class="fld"><label for="cda">Position on the bike</label><select id="cda"><option value="0.36">Hoods</option><option value="0.32">Drops</option><option value="0.27">Aero</option></select></div>
+  </div>
+  <p style="margin-top:16px"><button class="reset" id="reset">Restore my default data</button></p>
+</section>
+
+<section class="band">
+  <h2>Power curve</h2>
+  <div class="fig" style="height:260px"><svg id="svgC" role="img" aria-label="Power curve"></svg></div>
+  <p class="mut small" id="curveNote"></p>
+  <details class="small mut" style="max-width:70ch;margin-top:16px"><summary>How it is calculated</summary>
+    <p>The group rides at the set level. On the flat its pace depends on race length: up to 35 minutes about 105% of rival FTP (fitted to the 06.12 race), an hour ~97%, two hours ~86%, three ~80%. It doesn’t rest on descents (about 80% of the flat pace) and pushes harder on climbs, the shorter the climb the harder (up to 170% FTP on a short kicker). Group speed comes from physics (weight, CdA, rolling resistance, drafting); drag in the group is fitted to a large Rouvy race on 06.12. From that comes the power you need to stay with the group and, with the Skiba model, how your W′ above CP is spent and recovered. Where W′ drops to zero you will most likely get dropped. The model knows neither the game’s exact physics nor your rivals' tactics: it is a guide for the plan, not a prediction of the result.</p>
+  </details>
+</section>
+<style>
+.racebtn{background:var(--y);color:#121417;border-color:#121417}
+#hud{position:fixed;inset:0;z-index:50;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;gap:8px;padding:12px max(12px,2vw);overflow:auto}
+#hud[hidden]{display:none}
+.h-top{display:flex;flex-wrap:wrap;gap:2px 22px;align-items:baseline}
+.h-top .num{font-size:clamp(30px,7vw,60px)}
+.h-top .u{font-size:15px;color:var(--mut);margin-left:4px}
+.h-bar{height:12px;flex:none;border-radius:3px;overflow:hidden}
+.h-bar svg{display:block;width:100%;height:100%}
+.h-prof{position:relative;flex:1 1 140px;min-height:120px}
+.h-prof svg{position:absolute;inset:0;width:100%;height:100%}
+.h-now{background:var(--card);border-radius:12px;padding:10px 14px;border-left:8px solid var(--c);flex:none}
+.h-lbl{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;font-size:clamp(24px,5vw,38px);line-height:1.1}
+.h-lbl span{font-size:.7em;color:var(--mut);margin-left:8px}
+.h-txt{font-size:clamp(16px,2.6vw,21px);line-height:1.35}
+.h-next{font-size:clamp(14px,2.2vw,18px);line-height:1.35;flex:none}
+.h-next b i{display:inline-block;width:11px;height:11px;border-radius:3px;background:var(--c);margin:0 5px 0 3px}
+.h-ctl{display:flex;flex-wrap:wrap;gap:6px;flex:none}
+.h-ctl button,.h-ctl input{min-height:44px;padding:6px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;font-size:15px}
+.h-ctl input{width:5.5em}
+.h-ctl button:focus-visible,.h-ctl input:focus{outline:3px solid var(--b);outline-offset:1px}
+#hGo{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700;min-width:6em}
+#hud.ov{padding:8px 10px;gap:5px}
+#hud.ov .h-top{app-region:drag;-webkit-app-region:drag;cursor:grab}
+#hud.ov button,#hud.ov input{app-region:no-drag;-webkit-app-region:no-drag}
+#hud.ov .h-top .num{font-size:30px}
+#hud.ov .h-lbl{font-size:22px}#hud.ov .h-txt{font-size:15px}#hud.ov .h-next{font-size:13px}
+#hud.ov .h-ctl button,#hud.ov .h-ctl input{min-height:32px;padding:3px 9px;font-size:13px}
+#hud.ov #hBt{display:none}
+@media (max-height:520px){.h-next span.t{display:none}.h-prof{min-height:90px}}
+</style>
+<div id="hud" hidden role="region" aria-label="Race mode">
+  <div class="h-top">
+    <div><span class="num" id="hKm">0</span><span class="u">/ <span id="hTot"></span> km</span></div>
+    <div><span class="num" id="hP">—</span><span class="u" id="hPl">W</span> <span class="u" id="hNeed"></span></div>
+    <div><span class="num" id="hW" style="color:var(--b)">100%</span><span class="u">W′</span></div>
+    <div><span class="num" id="hG">0%</span><span class="u">grade</span></div>
+  </div>
+  <div class="h-bar"><svg id="hBar" aria-hidden="true"></svg></div>
+  <div class="h-prof"><svg id="hSvg" role="img" aria-label="Profile ahead"></svg></div>
+  <div class="h-now" id="hNow"><div class="h-lbl"><span id="hNowL" style="margin:0;color:var(--ink);font-size:1em"></span><span id="hNowLeft"></span></div><div class="h-txt" id="hNowT"></div></div>
+  <div class="h-next" id="hNext"><span class="mut">In <b id="hNextIn"></b>:</span> <b><i></i><span id="hNextL"></span></b><span class="t"> — <span id="hNextT"></span></span></div>
+  <div class="h-ctl">
+    <button id="hGo">Start</button>
+    <button data-d="-100" aria-label="Back 100 metres">−100 m</button>
+    <button data-d="100" aria-label="Forward 100 metres">+100 m</button>
+    <input id="hSet" type="text" inputmode="decimal" placeholder="km" aria-label="I am now at km">
+    <button id="hSetB">I’m here</button>
+    <button id="hBt">Power meter</button>
+    <button id="hOv" hidden>Over Rouvy</button>
+    <button id="hZero">Back to start</button>
+    <button id="hMac">Copy for Mac</button>
+    <button id="hClose">Close</button>
+  </div>
+  <div class="mut small" id="hSt" role="status"></div>
+  <textarea id="hJson" hidden readonly style="width:100%;height:80px;font:12px monospace;flex:none" aria-label="Plan for RaceOverlay"></textarea>
+  <div class="mut small" id="hKeys" hidden>Hotkeys work in Rouvy too: ⌥⇧Space start/pause, ⌥⇧→/← ±100 m, ⌥⇧↑/↓ ±1 km.</div>
+</div>
+<script>
+const SAMPLE_ALT=[298.1,298.3,298.5,297.8,296,294,292.4,291.3,289.8,288,286.7,286.2,285.7,285,284.5,284.7,285.1,285,284.4,284.1,284.2,284.4,284.8,285.4,286.9,289.2,292.4,295.2,297.2,298.1,298.2,298,297.5,297,296,294.5,292.7,290.6,288.7,287.6,287,286.4,285.4,284.3,283.3,283.2,284.4,286.1,287.2,287.7,288.3,289.3,290.1,290.5,290.2,289.7,289.5,289.9,290.5,291,291.4,291.9,292.4,292.8,293.4,294,294.7,295.4,296.1,297,298.6,300.8,303.4,306.2,308.8,310.7,311.8,312.8,314.4,316.7,319.1,321,322.1,322.3,322.3,322.4,322.8,323.6,324.8,326.5,328.3,330.1,332,333.9,336.2,338.6,341.2,343.7,346.3,348.7,350.2,351.3,351.6,351.2,350.5,349.5,348.2,346.8,345.4,344,342.6,341.7,341.1,341,341.7,343.1,344.5,344.5,343.7,341.7,338.9,335.6,332.6,330.5,329.1,328.3,328,328.7,329.5,329.6,328.8,327.5,325.5,323,321,319.2,317.3,315.3,313.6,312.1,310.5,309,307.1,305.3,303.3,301.2,298.3,295.2,292.9,291.3,290.5,290.2,290.1,289.9,290.1,290.7,291.5,291.6,290.7,288.8,286.5,284,282.6,282.3,282.9,283.8,284.3,284.1,283.5,282.6,281.7,280.8,279.9,278.7,277.2,275.6,273.9,272.6,271.9,271.1,270.2,269.3,268.1,266.3,263.9,261.8,260.6,259.8,259.1,258.9,259.1,259.4,259.9,261,262,262.2,261.6,260.1,258.5,256.7,254.2,251.6,249.1,247.4,245.7,244.2,243.3,242.4,242.1,243.2,244.8,246,246,244.5,242.4,240.6,239.2,237.8,237,236.3,235.2,233.5,232,230.4,228.2,225.4,222.2,219.5,218,217.1,217,217.2,217.6,217.8,218.1,218.9,220.2,222.3,224.4,224.8,224.1,223.3,223.1,223.4,224.1,224.2,223.7,223,222.2,221.7,221,219.8,218.2,215.9,212.9,208.8,204.3,199.8,195.2,191,187.9,186.1,185.2,184.6,184.1,183.6,183.2,183,182.7,182.6,182.4,182.1,181.9,181.6,181.4,181.2,181,180.8,180.5,180.4,180.3,180.1,180.1,180,179.9,179.9,179.7,179.7,179.3,179,178.7,178.4,178.1,177.9,177.6,177.3,177.1,176.9,176.6,176.3,176.3,175.8,175.7,175.5,175.2,175,174.7,174.4,174.1,173.9,173.4,172.9,172.5,172.3,172.2,172.1,171.9,171.8,171.5,171.4,171.3,171.1,171,171,171,171,171,171,171,171,170.9,171.1,171.3,171.5,171.7,171.9,172.2,172.2,171.5,170.5,169.3,169.5,171,172.8,174.5,175.7,175.6,174.7,173.8,173.9,174.8,175.1,174.7,173.2,172.6,172.8,173,173,171.3,169.5,169.6,169.6,168.3,166.5,165.2,164.6,164.4,164.1,163.8,163.6,163.2,162.8,162.4,162.1,161.9,161.7,161.5,161.6,161.5,161.3,160.9,160.8,160.9,161.1,161.2,161.4,161.6,161.4,161.1,160.9,160.8,160.7,160.7,160.8,161,161,160.7,160.2,159.7,159.2,158.8,158.3,157.8,157.4,157.2,157,157.1,157.4,157.6,157.8,157.8,157.6,157,156.6,155.9,154.8,153.6];
+// Sample road stage: altitude every 50 m
+const ROUTE_VER='sample-r1', ROUTE_SRC='Sample road stage (hilly, 50 m steps)';
+const ROUTE_ALT=[241.4,240.3,239.8,240.4,241.1,241.2,241.3,240.9,240.4,240.5,240.2,239.7,239.7,240,240.2,240,238.9,238.6,238.1,237.6,238.1,238.5,239,239.8,240.7,240.9,241,241,240.9,240.9,240.9,240.7,240.8,240.9,241.1,241.1,240.9,240.7,240.6,240.4,240.5,240.8,241.1,241.4,242.1,242.4,242.7,243,243.4,243.5,243.7,243.9,243.8,243.9,243.9,243.7,243.5,243.4,243.6,243.6,243.8,243.9,243.9,244.1,244.2,244.3,244.5,244.5,244.6,244.7,244.7,244.7,244.8,244.9,244.5,244,244.3,244.4,244.5,244.6,244.8,244.4,244.3,244.2,244.1,244.2,244.3,244.5,244.9,245.2,245.5,245.8,246,246.1,246.2,246.1,246,246,246,245.9,245.6,245.4,245.1,244.7,244.2,244,244.3,244.8,245,245.7,246,246.6,247.2,247.7,248,247.8,247.8,247.9,247.7,247.6,247.4,247.7,247.7,247.7,247.8,248,248.1,247.9,247.4,247.2,247.5,247.4,247.3,247.5,247.7,248,248.6,249.1,248.9,247.9,247.7,247.6,247.7,246.9,246.4,246.3,246.8,247,247.2,247.5,247.4,247.2,247.1,247.3,247.8,247.7,247.1,246.9,247.1,247.5,247.6,247.9,249,250.6,253.1,255.7,258.4,260.8,262.7,264.2,265.4,265.8,266,265.6,265.1,264.8,264.5,263.8,263,262.1,261,260.1,259.1,258.5,258.5,259.3,260.4,261.8,262.8,263.4,263.7,264.2,264.9,265.3,265.5,265.6,265.5,265.7,265.8,266,266,266,266.3,266.4,266.5,266.9,267.1,267,266.6,266.4,266.7,267.4,268.1,268.3,267.5,266.2,265.1,263.8,262.9,262.8,263,263,262.6,262.5,262.8,263.3,263.7,264.2,264.5,264.7,265,265.5,265.9,266.2,266.5,266.9,267.4,267.7,267.8,267.5,267.5,267.6,268.1,269,269.7,269.8,269.8,270.5,271.2,271.8,272,271.7,271,270.1,269.5,270.1,271.5,273.3,275.4,277.7,280.4,283.5,286.3,288.1,290.5,293,294.5,294.8,294,293.9,293.4,293,293.4,294.1,294.7,295.4,296,296.3,296.4,296.3,296.2,296.2,296.5,296.6,296.5,296.8,297.5,298.3,299.4,300.8,302.1,303,303.2,303,302.8,302.9,302.7,302.3,301.8,301.2,300.8,300.5,300.5,300.7,301.1,301.5,301.8,301.7,301.4,301.1,301.1,301,300.9,300.8,301.2,301.6,302,302.3,302.5,302.7,302.7,302.7,302.7,302.9,303.2,303.6,303.7,303.8,303.9,304.3,304.7,304.7,304.4,304.1,304.2,304.4,304.7,304.7,304.3,303.7,303.1,302.5,302.3,302.5,303.4,304.5,305.4,305.8,306,306.3,306.9,307.5,307.7,307.9,308.2,308.2,308.2,308.2,308.5,308.5,308.7,309,309.2,309.9,310.5,310.8,310.9,310.8,310.4,310.1,309.7,309.3,309.3,309.7,310.2,310.3,309.7,308.9,308.2,308.2,308.8,310,311.5,312.8,313.9,314.5,314,312.6,311.4,311.2,310.8,310.4,310.4,310.3,309.3,309.5,309.4,308.9,308.4,308.5,308,307.6,307.4,306.8,306.5,306.7,307.1,307.1,307,307,307.4,306.7,305.2,303.6,303.4,304.5,305.8,306.8,307.3,307.5,306.9,305.6,304.5,304,304.2,305,305.9,306.8,307.4,307.9,307.6,307.6,308.1,308.9,309.5,309.4,308.9,308.1,307,306.1,305.3,304.7,304.9,305.5,306.4,307.3,308.2,308.7,309,309.7,310.1,309.8,309.8,309.7,309.4,309.4,309.7,309.5,309.3,308.8,308.7,308.3,307.9,307.5,307.2,307.1,307.1,307.2,307.2,307,306.6,306,305.4,304.8,304.4,304.1,304,304,304,304.2,304.6,304.2,303.5,303.3,302.4,301,299.5,297.8,295.7,293.8,292.1,290.7,289.3,287.9,286.6,284.9,283.7,282.7,282,281.5,280.8,280.3,279.3,277.9,277.2,277.2,278.2,279.7,280.9,281.7,281.6,280.8,279.2,277.7,276.2,275,274.1,273.3,272.6,271.8,271.2,270.8,270.3,269.5,269.3,269.3,269.6,270.2,270.9,271.5,271.8,271.8,271.6,271.2,270.5,269.6,268.5,267.3,266.1,265,264.3,263.9,263.8,263.9,264.4,265,265.8,266.5,267.1,267.5,267.9,268.8,269.9,270.7,271.2,271.8,272.5,273.4,274.5,275.4,276.2,277.3,277.8,278.2,278.6,279,279.5,280.1,280.9,281.8,282.8,283.7,284.7,285.6,286.4,287.2,288.1,289,289.8,290.6,291,291.2,291.7,292.4,292.9,293.2,293.4,293.7,294.1,294.4,294.6,294.8,295.2,296,297.3,298.6,300,301.3,301.9,302.4,302.8,303.1,303.2,303.2,303.2,303.1,303,303.1,303.4,303.5,303.6,303.6,303.6,303.5,303.5,303.5,303.6,303.5,303.7,303.7,303.5,303.5,303.5,303.4,303.5,303.7,303.8,303.8,303.9,303.9,304.1,304.1,304.3,304.4,304.6,304.9,305.1,305.4,305.5,305.7,305.9,306.2,306.2,306.3,306.4,306.3,305.7,304.8,303.7,302,299.2,296,293.1,291.5,290.3,289.4,288.9,288.4,287.8,287.3,286.9,286.5,286.1,285.9,285.7,285.5,285.2,284.9,284.7,284.5,284.4,284.7,284.9,285,285.6,286.5,287.1,287,286.6,286.2,286.1,286.2,286.2,285.6,285.1,284.7,284.5,284.4,284.9,285.6,286.5,287.9,289.2,289.9,289.8,289.7,289.7,289.9,290.1,290,289.7,289.3,288.4,287.3,286.4,285.9,285.7,286.1,286.6,286.9,287,286.3,285.2,284,282.7,281.5,280.9,280.6,280.1,279.7,279.2,278.7,278.3,277.9,277.4,277.2,276.6,275.9,275.5,275,274.6,273.9,273.6,273.3,272.9,272.5,272.1,271.8,271.8,272.2,271.9,271.9,272.1,272.2,272.2,272.1,271.9,271.5,271.1,270.2,268.3,266.4,265.7,265.4,265.2,265.2,265,264.9,264.9,264.9,264.6,264.5,264.3,264.1,264,263.8,263.8,263.6,263.6,263.6,263.4,263.2,263.1,263.1,263.1,263.3,263.3,263.2,263.1,263.5,264.1,264.9,265.3,264.9,264,263.5,263.3,263.2,263.6,263.7,263.9,264.9,266.1,267.6,268,268.6,269.1,269.4,269.7,269.8,269.9,270,270.3,270.4,270.7,270.7,270.8,270.9,271,271.2,271.2,271.3,271.6,271.7,271.9,271.9,272.1,272.5,272.7,273.4,274.5,275.7,276.7,278,280.6,283.4,284.6,284.3,284.2,284.2,284.1,284.5,284.8,284.9,285,285.6,287.2,290,292.8,295.7,298.4,300.4,301.6,300.8,299.5,297.6,295.4,292.8,289.6,286,282.9,280.4,278.8,278.1,278.8,280.7,283.8,286.5,289.1,292.2,295.1,297.9,301,304.5,307.7,311,313.7,316.5,319.2,320.5,321.3,322,322.5,322.8,323,323.1,323.3,323.6,323,322,322.3,323.3,323.8,323.8,323.6,323.6,324.1,325.2,325.9,326,326,325.3,323.9,322.7,321.9,321.6,322.1,322.6,322.5,321.6,320.2,318.2,315.5,312.5,309.6,306.8,304,301,298.2,296.1,294.3,292.5,291.2,289.1,286.4,284.4,282.5,280.4,279.1,280.1,281.4,282.6,283.6,284.8,286.4,287.4,287.3,287.5,287.3,285.9,285.2,285.5,286.5,286.9,287.4,288,288.6,289.1,289.3,289.2,289.2,289.3,289.4,288.7,287.3,286.1,285.7,285.3,284.8,284.2,283.8,283.5,283.4,283.1,282.7,282.2,281.9,281.9,282.1,282.4,282.4,282.3,282,282.1,282.1,282,281.9,281.9,282,281.7,281.6,281.4,281.5,281.6,281.3,280.2,279.4,279.2,280,280.7,280.9,281,280.8,280.7,280.6,280.6,280.5,280.4,280.5,281,281.7,282.2,282.5,282.5,282.5,282.5,282.6,282.7,282.8,282.7,281.9,281,280.4,279.8,279.6,279.9,280.4,280.7,279.8,277.1,274.1,273.3,273.4,273.5,273.5,273.7,274.6,276.6,278.8,280.5,281.8,282.8,283.8,285.2,286.9,289.3,291.2,291.9,292.6,293.2,293.6,293.4,293,292.9,292.8,292.4,291.7,291.3,292.4,294.2,294.8,294,292.5,290.7,289.5,287.9,285.4,282.6,281.1,280.9,281,281,279.7,276.9,274,271.2,268.9,266.6,264.8,263.8,264.3,265.2,264.5,263.2,262.1,261.1,260.4,259.6,259.5,259.5,259.4,259.1,259,259,258.9,258.9,258.8,258.9,258.9,258.6,258.8,259.7,260.3,260.6,260.6,260.7,261.8,262.4,261.8,262,262.8,263.5,263.7,263.7,263.7,263.6,263.4,263.3,263.2,263,262.9,262.5,261.9,261.3,261,261.3,261.7,261.9,262.2,262.4,262.5,262.4,262,261.8,261.7,261.8,262.1,262.1,261.8,261.5,261.5,261.5,261.5,261.6,261.6,261.2,260.7,260.1,259.6,259.7,260.1,260.5,260.7,260.8,260.8,260.7,260.6,260.7,260.7,260.6,259.9,259.1,259.2,259.7,260.2,260.4,260.4,260.4,260.1,259.8,259.5,259.3,259.2,259.2,259.2,259.2,259.1,258.9,258.9,259.1,259,259,258.7,258.4,258.1,257.8,257.1,256.1,255.7,255.4,255.1,254.9,255.1,255.4,256.1,257,258,258,257.9,258,258,258,258.2,258.2,258,257.4,256.7,256,255.3,254.6,253.9,253.3,252.9,252.8,252.9,252.8,252.5,252,251.8,251.9,252.1,252.2,252.3,252.3,252.2,251.8,251.4,250.7,250.5,250.7,250.7,250.8,251.2,251.5,251.9,252.9,254.2,255.7,256.7,257.2,257.3,257.4,257.4,257.2,257.1,257.1,257.1,257.1,257,257,256.9,256.9,257,257.1,257,256.9,256.8,256.7,257,258.2,260.3,263,266.3,270.3,274.2,277.5,279.6,281.2,282.6,283.4,283.8,284.1,285.3,287,288.4,289.3,289.5,289.9,291.3,293.9,296.5,298.8,299.9,300.3,300.2,299.6,298.6,297.7,297.3,297.2,297.2,296.9,296.7,296.6,296.7,296.6,296.5,296,295.1,294.7,294.8,295.1,295.2,295.5,295.9,296.1,296,295.8,296,296.3,296.7,297,297.5,298.1,298.8,299.5,300.3,300.9,301.4,301.6,301.9,302.4,302.7,302.3,301.3,299.6,297.7,296.1,295.4,295.5,296,296.5,297.1,297.9,298.5,298.5,297.4,295.2,292.1,288.8,285.8,284,283.8,284.3,286,288.8,290.4,290.8,290.8,291.1,292.3,294.4,296.9,298.9,300.3,300.9,300.9,300.8,300.4,300.5,300.8,300.7,300.5,300.5,300.9,301.3,301.6,301.9,302.3,302.9,303.4,303.3,303.2,303.1,303.1,303.1,303.2,303.5,303.6,303.8,303.8,303.7,303.5,303.1,302.7,302.3,301.8,301.3,301.1,301,300.9,300.8,300.7,300.6,300.5,300.5,300.4,300.3,300.3,300.2,300.2,300.2,300.4,300.7,301.4,302,302.5,302.9,303,303,302.7,302.4,302.2,301.6,301,300.5,300,299.4,298.8,297.8,296.4,294.7,293.3,293,292.8,292.7,293,293.1,292.9,292.6,292.5,292.7,293,293.3,293.7,293.8,293.8,293.8,293.6,293.5,293.6,293.4,292.5,290.9,288.8,286.5,284.5,282.3,279.9,277.3,274.5,271.9,269.7,268.2,267.5,268.1,269.7,271.4,272.8,273,272,270.9,270.1,269.6,269.8,269.7,268.6,267.6,267.3,267.1,267,267.1,266.8,266.4,266,265.6,265.2,264.8,264.3,263.5,262.9,262.4,261.8,261.2,260.8,260.5,260.4,260.3,260.4,260,259.9,260.4,261.4,262.4,263.3,263.9,264.3,264.6,265.2,265.3,264.7,264.5,264.3,264.2,264.1,263.8,263.5,263.2,263,262.9,262.8,262.5,262.4,262.4,262.4,262.3,262.3,262.2,261.9,261.5,260.9,260.2,259.7,259,258.4,258.2,258.4,258.8,259.1,259.7,260.3,260.8,261.4,261.9,262.5,262.4,262.1,261.8,261.3,260.6,259.5,258.1,256.2,253.9,250.9,247.5,245.2,243.9,242.8,242.2,242.2,242.6,242.8,242.8,242.9,242.9,243,243,243.1,243.1,243.2,243.2,243.3,243.3,243,242.9,242.7,242.6,242.6,242.9,243.6,244.5,245.1,245.2,244.9,244.6,244.4,244.3,244.4,244.4,244.1,244.1,244,244,244,243.9,243.7,243.6,243.4,243.3,243.3,243.2,243.2,243.1,243,243,242.9,242.9,242.8,242.8,242.5,242.2,241.8,241.3,241,241,241.2,241.5,241.9,242,242,242,241.9,241.9,241.8,241.8,241.7,241.6,241.6,241.5,241.4,241.4,241.3,241.2,241.1,241.1,241.1,241,241,240.9,240.9,240.9,240.8,240.8,240.7,240.7,240.7,240.6,240.6,240.6,240.6,240.5,240.4,240.4,240.3,240.2,240.2,240.1,240,239.9,239.9,239.8,239.8,239.7,239.7,239.7,239.6,239.6,239.6,239.5,239.4,239.3,239.1,239,238.9,239,238.8,238.8,238.6,238.3,238.2,238.2,238,238,238,238,237.9,237.9,237.8,237.7,237.4,236.9,236.7,236.5,236.4,236.4,236,235.4,235,234.8,235.1,235.3,235.5,235.9,236.5,236.8,236.6,236.3,236.2,236.5,236.6,236.6,236.8,236.8,236.6,236.3,236.1,235.9,235.7];
+// Race planner core: FIT/GPX parsing, power profile, route analysis, race simulation
+const Core = (() => {
+  const FIT_EPOCH = 631065600;
+  const BT = { 0: [1, 'u'], 1: [1, 's'], 2: [1, 'u'], 3: [2, 's'], 4: [2, 'u'], 5: [4, 's'], 6: [4, 'u'], 7: [1, 'str'], 8: [4, 'f'], 9: [8, 'd'], 10: [1, 'u'], 11: [2, 'u'], 12: [4, 'u'], 13: [1, 'u'] };
+  const INVALID = { 1: [0x7f, 0xff], 2: [0x7fff, 0xffff], 4: [0x7fffffff, 0xffffffff] };
+
+  function parseFit(buf) {
+    const dv = new DataView(buf);
+    const u8 = new Uint8Array(buf);
+    if (u8.length < 14 || String.fromCharCode(u8[8], u8[9], u8[10], u8[11]) !== '.FIT') throw new Error('Not a FIT file');
+    const hs = u8[0], size = dv.getUint32(4, true);
+    let p = hs; const end = Math.min(hs + size, u8.length);
+    const defs = {}; const recs = []; const info = { weight: null, manufacturer: null };
+    let lastTs = null;
+    while (p < end) {
+      const h = u8[p++]; let lt, comp = false, off = 0;
+      if (h & 0x80) { lt = (h >> 5) & 3; off = h & 0x1f; comp = true; }
+      else {
+        lt = h & 0x0f;
+        if (h & 0x40) {
+          const le = u8[p + 1] === 0; const g = dv.getUint16(p + 2, le); const n = u8[p + 4]; p += 5;
+          const fields = [];
+          for (let i = 0; i < n; i++) { fields.push([u8[p], u8[p + 1], u8[p + 2] & 0x1f]); p += 3; }
+          let devsz = 0;
+          if (h & 0x20) { const nd = u8[p++]; for (let i = 0; i < nd; i++) { devsz += u8[p + 1]; p += 3; } }
+          defs[lt] = { le, g, fields, devsz };
+          continue;
+        }
+      }
+      const d = defs[lt]; if (!d) throw new Error('Corrupt FIT file');
+      const v = {};
+      for (const [num, sz, bt] of d.fields) {
+        const t = BT[bt];
+        if (t && t[0] === sz && t[1] !== 'str') {
+          let x;
+          if (t[1] === 'f') x = dv.getFloat32(p, d.le);
+          else if (t[1] === 'd') x = dv.getFloat64(p, d.le);
+          else if (sz === 1) x = t[1] === 's' ? dv.getInt8(p) : u8[p];
+          else if (sz === 2) x = t[1] === 's' ? dv.getInt16(p, d.le) : dv.getUint16(p, d.le);
+          else x = t[1] === 's' ? dv.getInt32(p, d.le) : dv.getUint32(p, d.le);
+          const inv = INVALID[sz];
+          if (inv && (x === inv[0] && t[1] === 's' || x === inv[1] && t[1] !== 's')) x = null;
+          if (inv && t[1] === 's' && x === -(inv[0] + 1)) x = null;
+          v[num] = x;
+        }
+        p += sz;
+      }
+      p += d.devsz;
+      if (v[253] != null) lastTs = v[253];
+      else if (comp && lastTs != null) { let ts = (lastTs & ~0x1f) + off; if (ts < lastTs) ts += 0x20; lastTs = ts; v[253] = ts; }
+      if (d.g === 20 && v[253] != null) {
+        const alt = v[78] != null ? v[78] / 5 - 500 : (v[2] != null ? v[2] / 5 - 500 : null);
+        recs.push({ t: v[253], p: v[7], hr: v[3], dist: v[5] != null ? v[5] / 100 : null, alt,
+          lat: v[0] != null ? v[0] * 180 / 2 ** 31 : null, lon: v[1] != null ? v[1] * 180 / 2 ** 31 : null });
+      } else if (d.g === 3 && v[4]) info.weight = v[4] / 10;
+      else if (d.g === 0) info.manufacturer = v[1];
+    }
+    recs.sort((a, b) => a.t - b.t);
+    info.start = recs.length ? new Date((recs[0].t + FIT_EPOCH) * 1000) : null;
+    return { recs, info };
+  }
+
+  const hav = (a, b) => {
+    const R = 6371000, r = Math.PI / 180, dLa = (b.lat - a.lat) * r, dLo = (b.lon - a.lon) * r;
+    const s = Math.sin(dLa / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLo / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(s));
+  };
+
+  function parseGpx(text) {
+    const pts = [];
+    const re = /<(?:trkpt|rtept)\b([^>]*)>([\s\S]*?)<\/(?:trkpt|rtept)>/g; let m;
+    while ((m = re.exec(text))) {
+      const lat = +(/lat="([^"]+)"/.exec(m[1]) || [])[1], lon = +(/lon="([^"]+)"/.exec(m[1]) || [])[1];
+      const e = /<ele>([^<]+)<\/ele>/.exec(m[2]);
+      if (isFinite(lat) && isFinite(lon) && e) pts.push({ lat, lon, alt: +e[1] });
+    }
+    if (pts.length < 2) throw new Error('GPX has no points with elevation');
+    let d = 0; pts[0].dist = 0;
+    for (let i = 1; i < pts.length; i++) { d += hav(pts[i - 1], pts[i]); pts[i].dist = d; }
+    return pts;
+  }
+
+  // ---------- power profile ----------
+  const DUR = [1, 2, 3, 5, 8, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 300, 420, 600, 900, 1200, 1800, 2700, 3600];
+  function powerSeries(recs) {
+    const r = recs.filter(x => x.t != null); if (r.length < 2) return [];
+    const t0 = r[0].t, n = r[r.length - 1].t - t0 + 1; if (n > 6 * 3600 * 2) return [];
+    const s = new Float64Array(n);
+    for (const x of r) if (x.p != null) s[x.t - t0] = x.p;
+    return s;
+  }
+  function mmp(s) {
+    const cs = new Float64Array(s.length + 1); for (let i = 0; i < s.length; i++) cs[i + 1] = cs[i] + s[i];
+    const o = {};
+    for (const d of DUR) { if (d > s.length) break; let b = 0; for (let i = 0; i + d <= s.length; i++) { const x = cs[i + d] - cs[i]; if (x > b) b = x; } o[d] = b / d; }
+    return o;
+  }
+  function mergeMmp(list) {
+    const best = {};
+    for (const m of list) for (const k in m) best[k] = Math.max(best[k] || 0, m[k]);
+    const ks = Object.keys(best).map(Number).sort((a, b) => a - b), env = {};
+    ks.forEach((k, i) => env[k] = Math.max(...ks.slice(i).map(j => best[j])));
+    return env;
+  }
+  function mmpAt(env, d) {
+    const ks = Object.keys(env).map(Number).sort((a, b) => a - b);
+    if (!ks.length) return 0; if (d <= ks[0]) return env[ks[0]];
+    for (let i = 1; i < ks.length; i++) if (d <= ks[i]) {
+      const a = ks[i - 1], b = ks[i], f = (Math.log(d) - Math.log(a)) / (Math.log(b) - Math.log(a));
+      return env[a] + (env[b] - env[a]) * f;
+    }
+    return null; // beyond data
+  }
+  function fitCP(env) {
+    const pts = Object.keys(env).map(Number).filter(d => d >= 120 && d <= 1200);
+    if (pts.length < 3) return null;
+    const t = pts, W = pts.map(d => d * env[d]), n = t.length;
+    const tm = t.reduce((a, b) => a + b) / n, wm = W.reduce((a, b) => a + b) / n;
+    let sxy = 0, sxx = 0; for (let i = 0; i < n; i++) { sxy += (t[i] - tm) * (W[i] - wm); sxx += (t[i] - tm) ** 2; }
+    const cp = sxy / sxx; return { cp, wp: Math.max(5000, wm - cp * tm) };
+  }
+
+  // ---------- route ----------
+  function buildRoute(points, step = 50) {
+    const pts = points.filter(p => p.dist != null && p.alt != null);
+    if (pts.length < 10) throw new Error('The file has no distance and elevation, so it doesn’t look like a ride of a route');
+    const d0 = pts[0].dist; const total = pts[pts.length - 1].dist - d0;
+    const alt = []; let j = 0;
+    for (let x = 0; x <= total; x += step) {
+      while (j < pts.length - 2 && pts[j + 1].dist - d0 < x) j++;
+      const a = pts[j], b = pts[j + 1], span = (b.dist - a.dist) || 1, f = Math.min(1, Math.max(0, (x - (a.dist - d0)) / span));
+      alt.push(a.alt + (b.alt - a.alt) * f);
+    }
+    const sm = alt.map((_, i) => { let s = 0, c = 0; for (let k = -2; k <= 2; k++) if (alt[i + k] != null) { s += alt[i + k]; c++; } return s / c; });
+    const segs = [];
+    for (let i = 0; i < sm.length - 1; i++) segs.push({ x: i * step, len: step, alt: sm[i], g: (sm[i + 1] - sm[i]) / step });
+    return { segs, total: segs.length * step, gain: segs.reduce((a, s) => a + Math.max(0, s.g * s.len), 0) };
+  }
+  function repeatRoute(r, laps) {
+    if (laps <= 1) return r;
+    const segs = [];
+    for (let l = 0; l < laps; l++) for (const s of r.segs) segs.push({ ...s, x: s.x + l * r.total });
+    return { segs, total: r.total * laps, gain: r.gain * laps };
+  }
+  function findClimbs(segs) {
+    const out = []; let i = 0;
+    while (i < segs.length) {
+      if (segs[i].g >= 0.025) {
+        let j = i, dip = 0, k = i;
+        while (k < segs.length) { if (segs[k].g >= 0.015) { j = k; dip = 0; } else if (++dip * segs[k].len > 200) break; k++; }
+        const len = (j - i + 1) * segs[i].len, gain = segs[j].alt + segs[j].g * segs[j].len - segs[i].alt;
+        if (len >= 300 && gain >= 12) out.push({ i0: i, i1: j, x: segs[i].x, len, gain, g: gain / len });
+        i = j + 1;
+      } else i++;
+    }
+    return out;
+  }
+
+  // ---------- physics ----------
+  function powerFor(v, g, m, o, draft) {
+    const th = Math.atan(g);
+    const f = m * 9.81 * (Math.sin(th) + o.crr * Math.cos(th)) + 0.5 * o.rho * o.cda * draft * v * v;
+    return f * v / o.eff;
+  }
+  function speedFor(P, g, m, o, draft) {
+    let lo = 0.5, hi = 30;
+    for (let k = 0; k < 50; k++) { const mid = (lo + hi) / 2; if (powerFor(mid, g, m, o, draft) > P) hi = mid; else lo = mid; }
+    return lo;
+  }
+  // how hard the bunch pushes, relative to its FTP, for an effort of d seconds
+  // Group pace on the flat (share of rival FTP) by race length: a short race is harder, a long one calmer.
+  // Up to 35 min it is calibrated on the 06.12 race (105%), then it eases down to ~80% at 3 hours.
+  const IF_TAB = [[35, 1.05], [60, 0.97], [90, 0.90], [120, 0.86], [180, 0.80], [300, 0.76]];
+  function flatIF(min) {
+    if (min <= IF_TAB[0][0]) return IF_TAB[0][1];
+    for (let i = 1; i < IF_TAB.length; i++) if (min <= IF_TAB[i][0]) {
+      const [a, fa] = IF_TAB[i - 1], [b, fb] = IF_TAB[i], f = (Math.log(min) - Math.log(a)) / (Math.log(b) - Math.log(a));
+      return fa + (fb - fa) * f;
+    }
+    return IF_TAB[IF_TAB.length - 1][1];
+  }
+  const pushFactor = d => d <= 30 ? 1.7 : d <= 60 ? 1.5 : d <= 120 ? 1.32 : d <= 300 ? 1.15 : d <= 600 ? 1.06 : d <= 1200 ? 1.0 : 0.95;
+
+  function simulate(route, P) {
+    // P: {mass, bike, cp, wp, mmp, packWkg, aggr, draft, cda, crr}
+    // Rouvy calibration from the 06.12 race: air drag in the group is ~0.135 m² (not CdA×0.62),
+    // the group rides ~105% of rival FTP on the flat and doesn’t rest on descents (~80% of the flat).
+    // With these corrections the model reproduces that race: 25.5 min vs 25.8 actual (the old one gave 32.9).
+    const o = { crr: P.crr, rho: 1.2, cda: 1, eff: 0.976 }, kc = P.cda / 0.32;
+    const mUser = P.mass + P.bike, mPack = 72 + P.bike, packFtp = P.packWkg * 72;
+    const draftUser = P.draft ? 0.135 * kc : P.cda, draftPack = P.draft ? 0.175 * kc : P.cda;
+    const climbs = findClimbs(route.segs);
+    const inClimb = new Map(); climbs.forEach((c, ci) => { for (let i = c.i0; i <= c.i1; i++) inClimb.set(i, ci); });
+    // first pass: climb durations at pack FTP
+    for (const c of climbs) {
+      let t = 0; for (let i = c.i0; i <= c.i1; i++) t += route.segs[i].len / speedFor(packFtp, route.segs[i].g, mPack, o, draftPack);
+      c.packP = packFtp * pushFactor(t) * P.aggr;
+    }
+    const estMin = route.total / 11 / 60, ifFlat = flatIF(estMin);   // duration estimate: ~40 km/h in the group
+    let W = P.wp, t = 0; const trace = []; let minW = W, minAt = 0;
+    route.segs.forEach((s, i) => {
+      const ci = inClimb.get(i);
+      let v, pu;
+      if (ci != null) {
+        v = speedFor(climbs[ci].packP, s.g, mPack, o, draftPack);
+        pu = Math.max(0, powerFor(v, s.g, mUser, o, s.g > 0.04 ? draftUser * 1.35 : draftUser));
+      } else {
+        pu = P.packWkg * P.mass * ifFlat * (0.9 + 0.1 * P.aggr) * (1 + Math.max(0, s.g) * 5) * (s.g < -0.02 ? 0.8 : 1);
+        v = Math.min(19.4, speedFor(pu, s.g, mUser, o, draftUser));
+      }
+      if (P.attacks) for (const a of P.attacks) if (s.x >= a.x0 && s.x < a.x1) pu = Math.max(pu, a.p);
+      if (P.start && t < P.start.d) pu = Math.max(pu, P.start.p);   // start surge: the first d seconds
+      const dt = s.len / v;
+      if (pu > P.cp) W -= (pu - P.cp) * dt; else W = P.wp - (P.wp - W) * Math.exp(-(P.cp - pu) * dt / P.wp);
+      t += dt;
+      if (W < minW) { minW = W; minAt = s.x; }
+      trace.push({ x: s.x, t, p: pu, v, w: W });
+      if (ci != null) { const c = climbs[ci]; c.t = (c.t || 0) + dt; c.e = (c.e || 0) + pu * dt; if (i === c.i1) c.wAfter = W; if (i === c.i0) c.wBefore = W + (pu > P.cp ? (pu - P.cp) * dt : 0); }
+    });
+    for (const c of climbs) {
+      c.pUser = c.e / c.t; const lim = mmpAt(P.mmp, c.t);
+      c.pct = lim ? c.pUser / lim : null; c.cost = Math.max(0, c.wBefore - c.wAfter);
+      c.risk = c.wAfter < 0 || (c.pct && c.pct > 1) ? 'high' : (c.wAfter < P.wp * 0.3 || (c.pct && c.pct > 0.9)) ? 'mid' : 'low';
+    }
+    const wEnd = Math.max(0, W);
+    const sprint = [5, 10, 15, 20, 30].map(d => ({ d, fresh: mmpAt(P.mmp, d), avail: Math.min(mmpAt(P.mmp, d), P.cp + wEnd / d) }));
+    return { trace, climbs, time: t, minW, minAt, wEnd, sprint, ifFlat };
+  }
+
+  return { parseFit, parseGpx, powerSeries, mmp, mergeMmp, mmpAt, fitCP, buildRoute, repeatRoute, findClimbs, simulate, DUR };
+})();
+
+
+</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const DEF_MMP = {"1":745,"2":685,"3":676,"5":657,"8":638,"10":638,"15":617,"20":592,"30":488,"45":394,"60":385,"90":351,"120":309,"180":299,"240":289,"300":279,"420":259,"600":251,"900":244,"1200":241,"1800":228};
+const DEF = { pack: 3.4, aggr: '1', laps: 1, draft: true, mass: 68, bike: 8, cda: '0.32', startD: 180 };
+const PASS_SRC = 'passport: sample power curve';
+let st = { ...DEF, mmp: DEF_MMP, mmpSrc: PASS_SRC, routeSrc: ROUTE_SRC, routeAlt: ROUTE_ALT, routeVer: ROUTE_VER, cp: null, wp: null };
+try { const s = JSON.parse(localStorage.getItem('raceplan2') || 'null'); if (s) { st = { ...st, ...s }; if (s.routeVer !== ROUTE_VER) st.routeVer = null; } } catch (e) {}
+// New race route: replaces the saved old route and the attacks tied to its kilometres.
+if (st.routeVer !== ROUTE_VER) { st.routeAlt = ROUTE_ALT; st.routeSrc = ROUTE_SRC; st.routeVer = ROUTE_VER; st.attacks = []; st.laps = 1; st.draft = true; }
+// The passport only grows: the saved curve is merged with the built-in one, so new records are picked up automatically.
+{ const m = Core.mergeMmp([st.mmp || {}, DEF_MMP]); if (JSON.stringify(m) !== JSON.stringify(st.mmp)) { st.mmp = m; st.cp = null; st.wp = null; st.mmpSrc = /^example|^passport/.test(st.mmpSrc || '') ? PASS_SRC : st.mmpSrc + ' + passport 06.12'; } }
+const save = () => { try { localStorage.setItem('raceplan2', JSON.stringify(st)); } catch (e) {} };
+
+const fmtT = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`; };
+const fmtD = s => s < 90 ? `${Math.round(s)} s` : fmtT(s);
+const km = x => (x / 1000).toFixed(1);
+const gradeCol = g => g >= 0.08 ? 'var(--r)' : g >= 0.05 ? 'var(--o)' : g >= 0.02 ? 'var(--y)' : 'var(--g)';
+
+function routeFromAlt(alts) { return Core.buildRoute(alts.map((a, i) => ({ dist: i * 50, alt: a }))); }
+function ensureCP() { if (st.cp == null || st.wp == null) { const f = Core.fitCP(st.mmp) || { cp: 220, wp: 15000 }; st.cp = Math.round(f.cp); st.wp = Math.round(f.wp / 500) / 2; } }
+
+function readInputs() {
+  st.pack = +$('pack').value || DEF.pack; st.aggr = $('aggr').value; st.laps = Math.max(1, Math.round(+$('laps').value || 1));
+  st.draft = $('draft').checked; st.mass = +$('mass').value || DEF.mass; st.bike = +$('bike').value || DEF.bike;
+  st.cp = +$('cp').value || st.cp; st.wp = +$('wp').value || st.wp; st.cda = $('cda').value;
+  st.startD = Math.max(0, Math.min(300, Math.round(+$('startD').value || 0)));
+}
+function writeInputs() {
+  $('pack').value = st.pack; $('aggr').value = st.aggr; $('laps').value = st.laps; $('draft').checked = st.draft;
+  $('mass').value = st.mass; $('bike').value = st.bike; $('cp').value = st.cp; $('wp').value = st.wp; $('cda').value = st.cda; $('startD').value = st.startD ?? 180;
+  const f = Core.fitCP(st.mmp); $('cpH').textContent = f ? `From your curve: CP ≈ ${Math.round(f.cp)} W, W′ ≈ ${(f.wp / 1000).toFixed(1)} kJ` : '';
+}
+
+let R = null, S = null;
+function run() {
+  try {
+    const base = routeFromAlt(st.routeAlt);
+    R = Core.repeatRoute(base, st.laps);
+    if (!Array.isArray(st.attacks)) st.attacks = [];
+    const PP = { mass: st.mass, bike: st.bike, cp: st.cp, wp: st.wp * 1000, mmp: st.mmp, packWkg: st.pack, aggr: +st.aggr, draft: st.draft, cda: +st.cda, crr: 0.004, start: st.startD > 0 ? { d: st.startD, p: startP() } : null };
+    S0g = Core.simulate(R, PP);
+    ATK = planAttacks(S0g);
+    S = ATK.length ? Core.simulate(R, { ...PP, attacks: ATK.filter(Boolean) }) : S0g;
+    S.climbs.forEach((c, i) => c.n = i + 1);
+    $('err').textContent = '';
+  } catch (e) { $('err').textContent = e.message; return; }
+  $('src').innerHTML = `<span>Route: <b>${esc(st.routeSrc)}</b></span><span>Profile: <b>${esc(st.mmpSrc)}</b></span>`;
+  $('title').textContent = `Race plan · ${km(R.total)} km, +${Math.round(R.gain)} m`;
+  buildTactics(); renderKpis(); renderClimbs(); renderAtk(); renderSprint(); renderPlan(); drawAll(); save();
+}
+
+function renderKpis() {
+  const W0 = st.wp * 1000, low = S.minW / W0;
+  const s15 = S.sprint.find(x => x.d === 15);
+  const k = [
+    [fmtT(S.time), 'expected race time'],
+    [`${Math.round(Math.max(0, low) * 100)}%`, `lowest W′, at ${km(S.minAt)} km`],
+    [`${Math.round(S.wEnd / W0 * 100)}%`, 'W′ left at the finish'],
+    [`${Math.round(s15.avail)} W`, `15 s sprint (fresh: ${Math.round(s15.fresh)})`]
+  ];
+  k.push([`${Math.round(S.ifFlat * 100)}%`, `group pace on the flat, of rival FTP (${Math.round(st.pack * 72 * S.ifFlat)} W for a 72 kg rider)`]);
+  $('kpis').innerHTML = k.map(([n, l], i) => `<div class="kpi"><div class="num" style="${i === 1 && low < 0.05 ? 'color:var(--r)' : ''}">${esc(n)}</div><div class="l">${esc(l)}</div></div>`).join('');
+  const adv = []; const cl = [...S.climbs].sort((a, b) => (a.wAfter - b.wAfter));
+  const worst = cl[0];
+  if (S.minW < 0) adv.push(`<b>This is where you will probably get dropped: ${km(S.minAt)} km.</b> Staying on takes more than you have. Options: get to the front of the group before the climb and drift back as it goes on, or let go for 5–10 seconds and catch up on the descent.`);
+  else if (worst) adv.push(`Climb ${worst.n} (${km(worst.x)} km, ${km(worst.len)} km at ${(worst.g * 100).toFixed(1)}%) will eat the most of your W′. Hold ${Math.round(worst.pUser)} W steady, no surge at the bottom: after it you’ll have ${Math.round(Math.max(0, worst.wAfter) / W0 * 100)}% left.`);
+  const hard = S.climbs.filter(c => c.risk !== 'low');
+  if (hard.length) adv.push(`${hard.length > 1 ? 'Climbs' : 'Climb'} ${hard.map(c => c.n).join(', ')} ${hard.length > 1 ? 'need' : 'needs'} ${Math.round(Math.max(...hard.map(c => c.pct || 0)) * 100)}% of your max for that duration. That’s threshold work: ride steady, don’t answer attacks and don’t take pulls.`);
+  else adv.push('Between climbs, sit deeper in the group: every extra surge above CP eats into your finish sprint.');
+  const best = pickSprint();
+  adv.push(`Finish: start the sprint about ${best.m} m before the line (${best.d} s at ${Math.round(best.p)} W). This is your strength: don’t go earlier.`);
+  $('advice').innerHTML = adv.map(a => `<li>${a}</li>`).join('');
+}
+
+function pickSprint() {
+  const last = R.segs[R.segs.length - 1], o = { crr: 0.004, rho: 1.2, cda: +st.cda, eff: 0.976 };
+  const pick = S.sprint.find(s => s.d === 15).avail / S.sprint.find(s => s.d === 15).fresh > 0.95 ? S.sprint.find(s => s.d === 15) : S.sprint.find(s => s.d === 10);
+  let v = 10; // speed estimate from power on final gradient
+  { let lo = 3, hi = 30; for (let k = 0; k < 50; k++) { const m = (lo + hi) / 2, pw = ((st.mass + st.bike) * 9.81 * (last.g + o.crr) + 0.5 * o.rho * o.cda * 0.9 * m * m) * m / o.eff; if (pw > pick.avail) hi = m; else lo = m; } v = lo; }
+  return { d: pick.d, p: pick.avail, m: Math.round(v * pick.d / 10) * 10 };
+}
+
+function renderClimbs() {
+  const W0 = st.wp * 1000;
+  $('climbNote').textContent = S.climbs.length ? 'Climbs longer than 300 m with an average grade of 2.5% or more. “Of max” is the share of your best power for the same duration that you need to stay with the group.' : 'No notable climbs on the route: the race will be decided on the flat and in the sprint.';
+  if (!S.climbs.length) { $('tClimbs').innerHTML = ''; return; }
+  const lbl = { low: 'easy', mid: 'at the limit', high: 'dropped' };
+  $('tClimbs').innerHTML = `<thead><tr><th>Climb</th><th class="n">Start</th><th class="n">Length / grade</th><th class="n">Time</th><th class="n">Needed</th><th class="n">Of max</th><th class="n">W′ after</th><th>Verdict</th></tr></thead><tbody>` +
+    S.climbs.map(c => `<tr><td><span class="cn">${c.n}</span></td><td class="n">${km(c.x)} km</td><td class="n">${km(c.len)} km · ${(c.g * 100).toFixed(1)}%</td><td class="n">${fmtD(c.t)}</td><td class="n">${Math.round(c.pUser)} W · ${(c.pUser / st.mass).toFixed(1)} W/kg</td><td class="n">${c.pct ? Math.round(c.pct * 100) + '%' : '—'}</td><td class="n">${Math.round(Math.max(0, c.wAfter) / W0 * 100)}%</td><td><span class="risk ${c.risk}">${lbl[c.risk]}</span></td></tr>`).join('') + '</tbody>';
+}
+
+function renderSprint() {
+  const b = pickSprint();
+  const W0 = st.wp * 1000, loss = 1 - S.sprint.find(s => s.d === 15).avail / S.sprint.find(s => s.d === 15).fresh;
+  $('sprintTxt').innerHTML = loss < 0.03 ? `At the finish you still have ${Math.round(S.wEnd / W0 * 100)}% W′, so your sprint is nearly fresh. Plan: <b>start ~${b.m} m out</b>, ${b.d} seconds at ${Math.round(b.p)} W.` : `By the finish your sprint will drop by about ${Math.round(loss * 100)}%: your W′ was spent on the climbs. A short sprint pays off more than a long one: <b>start ~${b.m} m out</b>, ${b.d} seconds at ${Math.round(b.p)} W.`;
+  $('tSprint').innerHTML = `<thead><tr><th>Duration</th><th class="n">Fresh</th><th class="n">At the finish</th></tr></thead><tbody>` + S.sprint.map(s => `<tr><td>${s.d} s</td><td class="n">${Math.round(s.fresh)} W</td><td class="n">${Math.round(s.avail)} W</td></tr>`).join('') + '</tbody>';
+}
+
+
+const TT = {
+  wheel: { c: 'var(--g)', l: 'In the wheel' },
+  pos: { c: 'var(--b)', l: 'Move up' },
+  weak: { c: 'var(--r)', l: 'Weak zone 3–20 min' },
+  hard: { c: 'var(--o)', l: 'Hard' },
+  rec: { c: 'light-dark(#b9cdf5,#2c3d63)', l: 'Recovery' },
+  sprint: { c: 'var(--ink)', l: 'Sprint' },
+  attack: { c: '#7c3aed', l: 'My attack' },
+  start: { c: '#0e7490', l: 'Start' }
+};
+let ATK = [], S0g = null;
+const inAtk = x => ATK.some(a => a && x >= a.x0 && x < a.x1);
+// Start surge: passport max for that duration (you’re fresh at the start), 3% margin.
+const startP = () => st.startD > 0 ? Math.round((Core.mmpAt(st.mmp, st.startD) || st.cp * 1.5) * 0.97 / 5) * 5 : 0;
+// Planned attacks: power = passport max for that duration, capped by W′ left at that point; 3% margin.
+function planAttacks(S0) {
+  const res = [], order = st.attacks.map((a, k) => ({ a, k })).sort((p, q) => p.a.km - q.a.km);
+  let spent = 0;
+  for (const { a, k } of order) {
+    const x0 = Math.min(R.total - 100, Math.max(0, a.km * 1000)), i = Math.min(S0.trace.length - 1, Math.floor(x0 / 50));
+    const w0 = S0.trace[i].w - spent, d = a.d;
+    const p = Math.round(Math.min(Core.mmpAt(st.mmp, d) || st.cp * 1.5, st.cp + Math.max(0, w0) / d) * 0.97 / 5) * 5;
+    const x1 = Math.min(R.total, x0 + S0.trace[i].v * 1.1 * d), cost = Math.max(0, (p - st.cp) * d);
+    spent += cost * 0.5;
+    res[k] = { x0, x1, p, d, w0, cost };
+  }
+  return res;
+}
+function suggestAttacks() {
+  const pf = d => d <= 30 ? 1.7 : d <= 60 ? 1.5 : d <= 120 ? 1.32 : 1.15, W0 = st.wp * 1000, c = [];
+  for (const cl of S0g.climbs) {
+    if (cl.t > 180 || cl.t < 10) continue;
+    const d = Math.round(Math.min(60, Math.max(15, cl.t * 0.5)) / 5) * 5, top = cl.x + cl.len;
+    const score = Core.mmpAt(st.mmp, d) / st.mass / (st.pack * pf(d) * +st.aggr);
+    const v = S0g.trace[Math.min(S0g.trace.length - 1, Math.floor(Math.max(cl.x, top - 300) / 50))].v * 1.1;
+    const x0 = Math.max(cl.x, top - v * d), wi = S0g.trace[Math.floor(x0 / 50)].w;
+    if (score >= 1.1 && wi > W0 * 0.5 && R.total - top > 800) c.push({ km: Math.round(x0 / 100) / 10, d, score });
+  }
+  return c.sort((a, b) => b.score - a.score).slice(0, 2).sort((a, b) => a.km - b.km).map(({ km, d }) => ({ km, d }));
+}
+let atkMsg = '';
+function renderAtk() {
+  const W0 = st.wp * 1000;
+  $('atkNote').textContent = atkMsg || (st.attacks.length ? 'Power is your max from the power curve for that duration, allowing for what you’ve spent by then. Attacks are included in the W′ balance and the sprint.' : 'No attacks. Add one, or press “Suggest” to find short climbs where your 10–60 s power beats the group’s.');
+  atkMsg = '';
+  const opts = [10, 15, 20, 30, 45, 60, 90, 120];
+  $('tAtk').innerHTML = st.attacks.length ? `<thead><tr><th>Km</th><th>Duration</th><th class="n">Target</th><th class="n">W′ before → after</th><th></th></tr></thead><tbody>` + st.attacks.map((a, k) => { const z = ATK[k]; return `<tr><td><input class="ai" data-k="${k}" data-f="km" type="number" step="0.1" min="0" value="${+a.km}" aria-label="Attack kilometre"></td><td><select class="ai" data-k="${k}" data-f="d" aria-label="Attack duration">${opts.map(d => `<option value="${d}"${d === +a.d ? ' selected' : ''}>${d} s</option>`).join('')}</select></td><td class="n">${z ? `${z.p} W · ${(z.p / st.mass).toFixed(1)} W/kg` : '—'}</td><td class="n">${z ? `${Math.round(Math.max(0, z.w0) / W0 * 100)}% → ${Math.round(Math.max(0, z.w0 - z.cost) / W0 * 100)}%` : '—'}</td><td><button class="reset ad" data-k="${k}">Delete</button></td></tr>`; }).join('') + '</tbody>' : '';
+}
+let T = [];
+function buildTactics() {
+  const tr = S.trace, n = tr.length, cp = st.cp, z = [];
+  const dt = i => tr[i].t - (i ? tr[i - 1].t : 0);
+  let i = 0;
+  while (i < n) {
+    if (tr[i].p > cp * 1.02 && !inAtk(tr[i].x) && tr[i].t > (st.startD || 0) + 5) {
+      let j = i, k = i;
+      while (k < n) { if (tr[k].p > cp * 1.02 && !inAtk(tr[k].x) && tr[k].t > (st.startD || 0) + 5) { j = k; k++; } else if (k - j <= 2) k++; else break; }
+      let t = 0, e = 0; for (let q = i; q <= j; q++) { t += dt(q); e += tr[q].p * dt(q); }
+      const p = e / t, lim = Core.mmpAt(st.mmp, t), pct = lim ? p / lim : 1;
+      if (t >= 15) {
+        const type = t >= 150 && pct > 0.8 ? 'weak' : pct > 0.85 ? 'hard' : null;
+        if (type) z.push({ type, x0: tr[i].x, x1: tr[j].x + 50, t, p, pct });
+      }
+      i = j + 1;
+    } else i++;
+  }
+  const out = [], fin = R.total, sp = pickSprint();
+  for (const e of z) {
+    out.push({ type: 'pos', x0: Math.max(0, e.x0 - 500), x1: e.x0, txt: e.type === 'weak' ? 'Get into the front third of the group before the climb: then you can drift back on it without losing the wheel.' : 'Move up towards the front of the group: the surge is shorter if you’re not at the back.' });
+    out.push({ ...e, txt: e.type === 'weak'
+      ? `${fmtD(e.t)} at ~${Math.round(e.p)} W (${(e.p / st.mass).toFixed(1)} W/kg) — ${Math.round(e.pct * 100)}% of your max. This is your weak duration: ride it steady, no surge at the bottom, don’t answer attacks. If the group goes faster than ${Math.round(Core.mmpAt(st.mmp, e.t) * 0.95)} W, let it go for 5–10 s and catch up on the descent.`
+      : `${fmtD(e.t)} at ~${Math.round(e.p)} W — ${Math.round(e.pct * 100)}% of max. Stay in the wheel, keep out of the wind.` });
+    let r1 = e.x1; while (r1 < fin - 1500 && r1 - e.x1 < 1500) r1 += 50;
+    if (r1 > e.x1 + 300) out.push({ type: 'rec', x0: e.x1, x1: r1, txt: 'Recover: below CP your W′ comes back. Drink, don’t close gaps yourself.' });
+  }
+  for (const a of ATK) {
+    if (!a) continue;
+    out.push({ type: 'pos', x0: Math.max(0, a.x0 - 500), x1: a.x0, txt: 'Before your attack, get into the first 5 of the group, on someone’s wheel: attack from behind, not from the front.' });
+    out.push({ type: 'attack', x0: a.x0, x1: Math.max(a.x0 + 50, a.x1), d: a.d, p: a.p, txt: `Your attack: ${a.d} s at ~${a.p} W (${(a.p / st.mass).toFixed(1)} W/kg) — max from your power curve, allowing for fatigue. Go hard, from the wheel, don’t look back.` });
+    if (a.x1 + 300 < fin - 1500) out.push({ type: 'rec', x0: a.x1, x1: Math.min(fin - 1500, a.x1 + 1000), txt: 'After the attack: if they let you go, hold CP and don’t look back; if they caught you, hide in the wheel and recover.' });
+  }
+  if (st.startD > 0) {
+    const p0 = startP(); let k = 0; while (k < tr.length - 1 && tr[k].t < st.startD) k++;
+    out.push({ type: 'start', x0: 0, x1: Math.max(100, tr[k].x + 50), d: st.startD, p: p0, txt: `Start: ${fmtD(st.startD)} at ~${p0} W (${(p0 / st.mass).toFixed(1)} W/kg) — your passport max for that time, so ride it evenly: after the first 15 s stay under ~${Math.round(p0 * 1.1 / 5) * 5} W, the surge lasts the whole ${fmtD(st.startD)}. Goal: go with the front group, then straight into the wheel. If your W′ is empty and the wheel goes, let it go and sit in the next group — don’t chase alone.` });
+  }
+  const posStart = Math.max(0, fin - 1500), spStart = Math.max(0, fin - sp.m);
+  out.push({ type: 'pos', x0: posStart, x1: spStart, txt: `Last ${km(fin - posStart)} km: stay in the first 10–15 of the group, on someone’s wheel. Don’t go to the front into the wind.` });
+  out.push({ type: 'sprint', x0: spStart, x1: fin, txt: sp.p < Core.mmpAt(st.mmp, sp.d) * 0.6 ? `Almost nothing left for a sprint (~${sp.m} m to the finish): stay on the wheel to the line, keep your place in the group.` : `Sprint from ${km(spStart)} km (~${sp.m} m before the finish): ${sp.d} s at ~${Math.round(sp.p)} W.` });
+  // trim overlaps: later-defined key zones win over pos/rec
+  out.sort((a, b) => a.x0 - b.x0);
+  const clean = [];
+  for (const o of out) { const prev = clean[clean.length - 1]; if (prev && o.x0 < prev.x1) { if (o.type === 'pos' || o.type === 'rec') o.x0 = prev.x1; else prev.x1 = o.x0; } if (o.x1 - o.x0 >= 50) clean.push(o); }
+  // fill gaps with wheel
+  T = []; let x = 0;
+  for (const o of clean.filter(o => o.x1 - o.x0 >= 50)) { if (o.x0 - x >= 50) T.push({ type: 'wheel', x0: x, x1: o.x0, txt: 'Sit in the wheel mid-group, save energy.' }); T.push(o); x = o.x1; }
+  if (fin - x >= 50) T.push({ type: 'wheel', x0: x, x1: fin, txt: 'Sit in the wheel.' });
+}
+function renderPlan() {
+  $('tPlan').innerHTML = `<thead><tr><th class="n">Km</th><th>Mode</th><th>What to do</th></tr></thead><tbody>` + T.filter(o => o.type !== 'wheel' || o.x1 - o.x0 > 2000).map(o => `<tr><td class="n">${km(o.x0)}–${km(o.x1)}</td><td><span class="tag" style="--c:${TT[o.type].c}"></span>${TT[o.type].l}</td><td>${esc(o.txt)}</td></tr>`).join('') + '</tbody>';
+}
+function drawTac() {
+  const s = $('svgT'), W = s.clientWidth, H = s.clientHeight; if (!W || !T.length) return;
+  const pad = { l: 40, r: 10 }, X = x => pad.l + x / R.total * (W - pad.l - pad.r);
+  let out = '';
+  for (const o of T) {
+    const x0 = X(o.x0), w = Math.max(1, X(o.x1) - x0);
+    out += `<rect x="${x0}" y="4" width="${w}" height="${H - 8}" rx="3" fill="${TT[o.type].c}"${o.type === 'wheel' ? ' opacity=".5"' : ''}/>`;
+    const lbl = { wheel: 'wheel', pos: 'move up', weak: '3–20 min', hard: 'hard', rec: 'recover', sprint: 'sprint', attack: 'attack', start: 'start' }[o.type];
+    if (w > lbl.length * 7 + 8) out += `<text x="${x0 + w / 2}" y="${H / 2 + 4}" font-size="12" font-weight="600" text-anchor="middle" fill="${o.type === 'wheel' || o.type === 'rec' ? 'var(--ink)' : o.type === 'sprint' ? 'var(--bg)' : '#fff'}">${lbl}</text>`;
+  }
+  s.innerHTML = out;
+}
+
+function drawProfile() {
+  const s = $('svgP'), W = s.clientWidth, H = s.clientHeight; if (!W || !R) return;
+  const segs = R.segs, pad = { l: 40, r: 10, t: 34, b: 24 };
+  const alts = segs.map(x => x.alt), lo = Math.min(...alts), hi = Math.max(...alts), span = Math.max(hi - lo, 40);
+  const X = x => pad.l + x / R.total * (W - pad.l - pad.r), Y = a => pad.t + (1 - (a - lo) / span) * (H - pad.t - pad.b);
+  let out = '';
+  const base = H - pad.b;
+  for (let i = 0; i < segs.length; i++) {
+    const a = segs[i], x1 = X(a.x), x2 = X(a.x + a.len), y1 = Y(a.alt), y2 = Y(a.alt + a.g * a.len);
+    out += `<path d="M${x1} ${base}L${x1} ${y1}L${x2} ${y2}L${x2} ${base}Z" fill="${gradeCol(a.g)}" stroke="${gradeCol(a.g)}" stroke-width=".6"/>`;
+  }
+  out += `<path d="${segs.map((a, i) => (i ? 'L' : 'M') + X(a.x) + ' ' + Y(a.alt)).join('')}" fill="none" stroke="var(--ink)" stroke-width="1.6"/>`;
+  const step = R.total > 60000 ? 10000 : R.total > 25000 ? 5000 : R.total > 8000 ? 2000 : 1000;
+  for (let x = 0; x <= R.total; x += step) { if (W < 520 && (x / step) % 2) continue; out += `<line x1="${X(x)}" x2="${X(x)}" y1="${base}" y2="${base + 4}" stroke="var(--mut)"/><text x="${X(x)}" y="${H - 6}" font-size="12" text-anchor="middle" fill="var(--mut)">${x / 1000}</text>`; }
+  out += `<text x="${pad.l}" y="${H - 6}" font-size="12" text-anchor="end" dx="-6" fill="var(--mut)">km</text>`;
+  [lo, lo + span].forEach(a => out += `<text x="${pad.l - 6}" y="${Y(a) + 4}" font-size="12" text-anchor="end" fill="var(--mut)">${Math.round(a)}</text>`);
+  for (const o of T) {
+    if (o.type === 'attack') out += `<rect x="${X(o.x0)}" y="${pad.t - 6}" width="${Math.max(2, X(o.x1) - X(o.x0))}" height="${base - pad.t + 6}" fill="#7c3aed" opacity=".25"/>`;
+    if (o.type === 'weak' || o.type === 'hard') out += `<rect x="${X(o.x0)}" y="${pad.t - 6}" width="${X(o.x1) - X(o.x0)}" height="${base - pad.t + 6}" fill="${o.type === 'weak' ? 'var(--r)' : 'var(--o)'}" opacity=".13"/>`;
+  }
+  const spZ = T.find(o => o.type === 'sprint'), posZ = [...T].reverse().find(o => o.type === 'pos');
+  if (posZ && spZ && posZ.x1 === spZ.x0) { const px = X(posZ.x0); out += `<line x1="${px}" x2="${px}" y1="${pad.t + 36}" y2="${base}" stroke="var(--b)" stroke-width="1.5" stroke-dasharray="4 3"/><text x="${px - 4}" y="${pad.t + 32}" font-size="12" font-weight="600" text-anchor="end" fill="var(--b)">position</text>`; }
+  if (spZ) { const sx = X(spZ.x0); out += `<line x1="${sx}" x2="${sx}" y1="${pad.t - 4}" y2="${base}" stroke="var(--ink)" stroke-width="2"/><path d="M${sx} ${pad.t - 4}h-18l5 6-5 6h18z" fill="var(--ink)"/><text x="${sx - 22}" y="${pad.t + 7}" font-size="12" font-weight="700" text-anchor="end" fill="var(--ink)">sprint ${spZ.txt.match(/~(\d+) m/)[1]} m</text>`; }
+  for (const c of S.climbs) {
+    const top = segs[c.i1], cx = X((c.x + top.x + top.len) / 2), cy = Y(Math.max(...segs.slice(c.i0, c.i1 + 1).map(z => z.alt))) - 16;
+    const col = c.risk === 'high' ? 'var(--r)' : 'var(--ink)';
+    out += `<circle cx="${cx}" cy="${Math.max(13, cy)}" r="11" fill="${col}"/><text x="${cx}" y="${Math.max(13, cy) + 4.5}" font-size="13" font-weight="700" text-anchor="middle" fill="var(--bg)">${c.n}</text>`;
+  }
+  s.innerHTML = out;
+}
+function drawW() {
+  const s = $('svgW'), W = s.clientWidth, H = s.clientHeight; if (!W || !S) return;
+  const pad = { l: 40, r: 10, t: 8, b: 8 }, W0 = st.wp * 1000, mn = Math.min(0, S.minW);
+  const X = x => pad.l + x / R.total * (W - pad.l - pad.r), Y = w => pad.t + (1 - (w - mn) / (W0 - mn)) * (H - pad.t - pad.b);
+  const pts = S.trace.map(p => `${X(p.x)},${Y(p.w)}`).join(' ');
+  let out = `<rect x="${pad.l}" y="${Y(0)}" width="${W - pad.l - pad.r}" height="${Math.max(0, Y(mn) - Y(0))}" fill="var(--r)" opacity=".15"/>`;
+  out += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--mut)" stroke-dasharray="3 3"/>`;
+  out += `<polyline points="${pts}" fill="none" stroke="var(--b)" stroke-width="2"/>`;
+  out += `<text x="${pad.l - 6}" y="${Y(W0) + 10}" font-size="12" text-anchor="end" fill="var(--mut)">W′</text><text x="${pad.l - 6}" y="${Y(0) + 4}" font-size="12" text-anchor="end" fill="var(--mut)">0</text>`;
+  const mx = X(S.minAt), my = Y(S.minW);
+  out += `<circle cx="${mx}" cy="${my}" r="4" fill="${S.minW < 0 ? 'var(--r)' : 'var(--b)'}"/>`;
+  s.innerHTML = out;
+}
+function drawCurve() {
+  const s = $('svgC'), W = s.clientWidth, H = s.clientHeight; if (!W) return;
+  const ks = Object.keys(st.mmp).map(Number).sort((a, b) => a - b), pad = { l: 44, r: 12, t: 10, b: 26 };
+  const maxP = Math.max(...ks.map(k => st.mmp[k])) * 1.05, l0 = Math.log(ks[0]), l1 = Math.log(Math.max(3600, ks[ks.length - 1]));
+  const X = d => pad.l + (Math.log(d) - l0) / (l1 - l0) * (W - pad.l - pad.r), Y = p => pad.t + (1 - p / maxP) * (H - pad.t - pad.b);
+  let out = '';
+  [[1, '1s'], [5, '5s'], [15, '15s'], [60, '1m'], [300, '5m'], [1200, '20m'], [3600, '60m']].forEach(([d, t]) => { if (W < 520 && (d === 15 || d === 3600)) return; out += `<line x1="${X(d)}" x2="${X(d)}" y1="${pad.t}" y2="${H - pad.b}" stroke="var(--line)"/><text x="${X(d)}" y="${H - 8}" font-size="12" text-anchor="middle" fill="var(--mut)">${t}</text>`; });
+  [200, 400, 600, 800].filter(p => p < maxP).forEach(p => out += `<text x="${pad.l - 6}" y="${Y(p) + 4}" font-size="12" text-anchor="end" fill="var(--mut)">${p}</text><line x1="${pad.l}" x2="${W - pad.r}" y1="${Y(p)}" y2="${Y(p)}" stroke="var(--line)"/>`);
+  const mod = []; for (let d = 60; d <= 3600; d *= 1.15) mod.push(`${X(d)},${Y(st.cp + st.wp * 1000 / d)}`);
+  out += `<polyline points="${mod.join(' ')}" fill="none" stroke="var(--mut)" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+  out += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${Y(st.cp)}" y2="${Y(st.cp)}" stroke="var(--b)" stroke-width="1.2"/><text x="${W - pad.r}" y="${Y(st.cp) - 6}" font-size="12" text-anchor="end" fill="var(--b)">CP ${st.cp} W</text>`;
+  out += `<polyline points="${ks.map(k => `${X(k)},${Y(st.mmp[k])}`).join(' ')}" fill="none" stroke="var(--ink)" stroke-width="2.5"/>`;
+  s.innerHTML = out;
+  $('curveNote').textContent = `Solid line: your best values. Dashed: the CP + W′/t model used to count what you spend. 5 s: ${Math.round(Core.mmpAt(st.mmp, 5))} W, 1 min: ${Math.round(Core.mmpAt(st.mmp, 60))} W, 5 min: ${Math.round(Core.mmpAt(st.mmp, 300))} W, 20 min: ${Math.round(Core.mmpAt(st.mmp, 1200) || 0)} W.`;
+}
+function drawAll() { drawProfile(); drawTac(); drawW(); drawCurve(); }
+const ro = new ResizeObserver(() => drawAll()); ['svgP', 'svgT', 'svgW', 'svgC'].forEach(id => ro.observe($(id)));
+
+const readBuf = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); f.name.toLowerCase().endsWith('.gpx') ? r.readAsText(f) : r.readAsArrayBuffer(f); });
+
+$('fRoute').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const data = await readBuf(f);
+    let pts;
+    if (typeof data === 'string') pts = Core.parseGpx(data);
+    else pts = Core.parseFit(data).recs;
+    const route = Core.buildRoute(pts);
+    st.routeAlt = route.segs.map(s => Math.round(s.alt * 10) / 10).concat([Math.round((route.segs.at(-1).alt + route.segs.at(-1).g * 50) * 10) / 10]);
+    st.routeSrc = f.name;
+    writeInputs(); run();
+  } catch (err) { $('err').textContent = `${f.name}: ${err.message}`; }
+  e.target.value = '';
+});
+$('fPow').addEventListener('change', async e => {
+  const files = [...e.target.files]; if (!files.length) return;
+  const list = []; let wt = null, bad = [];
+  for (const f of files) {
+    try { const r = Core.parseFit(await readBuf(f)); const s = Core.powerSeries(r.recs); if (s.length > 30) list.push(Core.mmp(s)); if (r.info.weight) wt = r.info.weight; }
+    catch (err) { bad.push(f.name); }
+  }
+  if (!list.length) { $('err').textContent = 'No power data found in the files'; return; }
+  st.mmp = Core.mergeMmp(list); st.mmpSrc = `${list.length} file(s)` + (bad.length ? `, unreadable: ${bad.length}` : '');
+  const fc = Core.fitCP(st.mmp);
+  if (fc) { st.cp = Math.round(fc.cp); st.wp = Math.round(fc.wp / 500) / 2; }
+  if (wt) st.mass = wt;
+  writeInputs(); run();
+  if (!fc) $('err').textContent = 'Too little data at 2–20 min: CP and W′ were kept, adjust them by hand';
+  e.target.value = '';
+});
+['pack', 'aggr', 'laps', 'draft', 'mass', 'bike', 'cp', 'wp', 'cda', 'startD'].forEach(id => $(id).addEventListener('change', () => { readInputs(); run(); drawCurve(); }));
+$('reset').addEventListener('click', () => { try { localStorage.removeItem('raceplan2'); } catch (e) {} st = { ...DEF, mmp: DEF_MMP, mmpSrc: PASS_SRC, routeSrc: ROUTE_SRC, routeAlt: ROUTE_ALT, routeVer: ROUTE_VER, cp: null, wp: null }; ensureCP(); writeInputs(); run(); });
+
+$('tAtk').addEventListener('change', e => {
+  const t = e.target; if (!t.classList.contains('ai')) return;
+  const a = st.attacks[+t.dataset.k]; if (!a) return;
+  if (t.dataset.f === 'km') a.km = Math.max(0, Math.min(R.total / 1000 - 0.1, parseFloat(String(t.value).replace(',', '.')) || 0)); else a.d = +t.value;
+  run();
+});
+$('tAtk').addEventListener('click', e => { const b = e.target.closest('.ad'); if (!b) return; st.attacks.splice(+b.dataset.k, 1); run(); });
+$('atkAdd').addEventListener('click', () => { st.attacks.push({ km: Math.round(R.total * 0.75 / 100) / 10, d: 20 }); run(); });
+$('atkAuto').addEventListener('click', () => {
+  const s = suggestAttacks();
+  if (!s.length) { atkMsg = 'No spots suit your profile: on the short climbs the group is as strong as you, or you lack W′. Your chance is the finish sprint.'; renderAtk(); return; }
+  st.attacks = s; run();
+});
+
+function cursorAt(clientX) {
+  if (!R || !S) return;
+  const wrap = $('cw'), rect = wrap.getBoundingClientRect(), W = $('svgP').clientWidth, pl = 40, pr = 10;
+  const px = clientX - rect.left; if (px < pl || px > W - pr) { hideCursor(); return; }
+  const x = (px - pl) / (W - pl - pr) * R.total;
+  const i = Math.min(R.segs.length - 1, Math.max(0, Math.floor(x / 50))), s = R.segs[i], tr = S.trace[i];
+  const alt = s.alt + s.g * (x - s.x), z = T.find(o => x >= o.x0 && x < o.x1) || T[T.length - 1];
+  $('cur').style.left = px + 'px'; $('cur').hidden = false;
+  const tip = $('tip');
+  tip.innerHTML = `<b>${km(x)} km</b> · ${Math.round(alt)} m<br>Grade ${(s.g * 100).toFixed(1)}% · ${Math.round(tr.v * 3.6)} km/h<br>Needed ~${Math.round(tr.p)} W · W′ ${Math.round(Math.max(0, tr.w) / (st.wp * 10))}%<br>Time ${fmtT(tr.t)}<br><i style="background:${TT[z.type].c}"></i>${TT[z.type].l}`;
+  tip.hidden = false;
+  const tw = tip.offsetWidth; tip.style.left = (px + 12 + tw > rect.width ? Math.max(0, px - 12 - tw) : px + 12) + 'px';
+}
+function hideCursor() { $('cur').hidden = true; $('tip').hidden = true; }
+{
+  const cw = $('cw');
+  cw.addEventListener('pointermove', e => cursorAt(e.clientX));
+  cw.addEventListener('pointerdown', e => cursorAt(e.clientX));
+  cw.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hideCursor(); });
+  cw.addEventListener('touchmove', e => { if (e.touches[0]) cursorAt(e.touches[0].clientX); }, { passive: true });
+}
+
+// ---------- race mode: live HUD ----------
+const hud = $('hud'), h = {};
+['hKm', 'hTot', 'hP', 'hPl', 'hNeed', 'hW', 'hG', 'hBar', 'hSvg', 'hNow', 'hNowL', 'hNowLeft', 'hNowT', 'hNext', 'hNextIn', 'hNextL', 'hNextT', 'hGo', 'hBt', 'hSet', 'hSetB', 'hZero', 'hOv', 'hClose', 'hSt', 'hInst', 'hKeys'].forEach(id => h[id] = $(id));
+const L = { x: 0, run: false, t: null, pw: [], w: null, k: 1, raw: 0, x0: 0, bt: null, lock: null, ov: false };
+let DK = null; // desktop app API, when installed
+const PH = { crr: 0.004, rho: 1.2, eff: 0.976 };
+const idxAt = x => Math.min(R.segs.length - 1, Math.max(0, Math.floor(x / 50)));
+function vFor(P, g) {
+  const m = st.mass + st.bike, cda = st.draft ? 0.135 * +st.cda / 0.32 : +st.cda, th = Math.atan(g);
+  let lo = 0.3, hi = 30;
+  for (let k = 0; k < 40; k++) { const v = (lo + hi) / 2, p = (m * 9.81 * (Math.sin(th) + PH.crr * Math.cos(th)) + 0.5 * PH.rho * cda * v * v) * v / PH.eff; if (p > P) hi = v; else lo = v; }
+  return lo;
+}
+function curPower() { const now = performance.now(); L.pw = L.pw.filter(s => now - s[0] < 3000); return L.pw.length ? L.pw.reduce((a, s) => a + s[1], 0) / L.pw.length : null; }
+const status = m => { h.hSt.textContent = m; };
+const fmtM = m => m < 1000 ? `${Math.max(0, Math.round(m / 10) * 10)} m` : `${km(m)} km`;
+
+function saveLive() { try { localStorage.setItem('raceplanLive', JSON.stringify({ x: L.x, k: L.k, w: L.w, run: L.run, src: st.routeSrc, laps: st.laps, at: Date.now() })); } catch (e) {} }
+function loadLive() {
+  try {
+    const s = JSON.parse(localStorage.getItem('raceplanLive') || 'null');
+    if (s && s.src === st.routeSrc && s.laps === st.laps && Date.now() - s.at < 4 * 3600e3) { L.x = s.x; L.x0 = s.x; L.k = s.k || 1; L.w = s.w; return s; }
+  } catch (e) {}
+  return null;
+}
+
+function tick() {
+  const now = performance.now(), dt = L.t ? Math.min(2, (now - L.t) / 1000) : 0; L.t = now;
+  if (L.run && R && S) {
+    const i = idxAt(L.x), s = R.segs[i], P = L.bt ? curPower() : null;
+    const pUse = P != null ? P : S.trace[i].p, v = P != null ? vFor(P, s.g) : S.trace[i].v;
+    L.raw += v * dt; L.x = Math.min(R.total, L.x + v * L.k * dt);
+    const cp = st.cp, W0 = st.wp * 1000; if (L.w == null) L.w = W0;
+    if (pUse > cp) L.w -= (pUse - cp) * dt; else L.w = W0 - (W0 - L.w) * Math.exp(-(cp - pUse) * dt / W0);
+    if (L.x >= R.total) { setRun(false); status('Finish!'); }
+    if (Math.floor(now / 3000) !== Math.floor((now - dt * 1000) / 3000)) saveLive();
+  }
+  if (!hud.hidden) drawHud();
+}
+setInterval(tick, 250);
+
+function setRun(on) {
+  L.run = on; L.t = performance.now(); h.hGo.textContent = on ? 'Pause' : 'Start';
+  if (on && navigator.wakeLock && !L.lock) navigator.wakeLock.request('screen').then(l => { L.lock = l; l.addEventListener('release', () => L.lock = null); }).catch(() => {});
+  saveLive();
+}
+function setX(nx) {
+  if (!R) return;
+  nx = Math.max(0, Math.min(R.total, nx));
+  const done = nx - L.x0;
+  if (L.raw > 800 && done > 0) L.k = Math.max(0.8, Math.min(1.25, L.k * 0.4 + done / L.raw * 0.6));
+  L.x = nx; L.x0 = nx; L.raw = 0; drawHud(); saveLive();
+}
+function zeroRace() { L.x = 0; L.x0 = 0; L.raw = 0; L.k = 1; L.w = null; setRun(false); status('Reset to the start'); drawHud(); }
+
+function drawHud() {
+  if (!R || !S || !T.length) return;
+  const x = L.x, i = idxAt(x), s = R.segs[i], W0 = st.wp * 1000, w = L.w == null ? W0 : L.w;
+  h.hKm.textContent = km(x); h.hTot.textContent = km(R.total);
+  const P = L.bt ? curPower() : null, need = S.trace[i].p;
+  h.hP.textContent = P != null ? Math.round(P) : Math.round(need); h.hPl.textContent = P != null ? 'W' : 'W planned';
+  h.hP.style.color = P != null && P > need * 1.15 && P > st.cp ? 'var(--o)' : '';
+  h.hNeed.textContent = P != null ? `need ~${Math.round(need)}` : '';
+  h.hW.textContent = `${Math.round(Math.max(0, w) / W0 * 100)}%`; h.hW.style.color = w < W0 * 0.25 ? 'var(--r)' : '';
+  h.hG.textContent = `${(s.g * 100).toFixed(1)}%`;
+  let zi = T.findIndex(o => x >= o.x0 && x < o.x1); if (zi < 0) zi = x >= R.total - 1 ? T.length - 1 : 0;
+  const z = T[zi], nx = T[zi + 1];
+  h.hNow.style.setProperty('--c', TT[z.type].c);
+  h.hNowL.textContent = TT[z.type].l; h.hNowLeft.textContent = `${fmtM(z.x1 - x)} left`; h.hNowT.textContent = z.txt;
+  h.hNext.hidden = !nx;
+  if (nx) { h.hNextIn.textContent = fmtM(nx.x0 - x); h.hNextL.parentElement.style.setProperty('--c', TT[nx.type].c); h.hNextL.textContent = TT[nx.type].l; h.hNextT.textContent = nx.txt; }
+  // whole-race bar
+  const bw = h.hBar.clientWidth, bh = h.hBar.clientHeight;
+  if (bw) {
+    let b = '';
+    for (const o of T) b += `<rect x="${o.x0 / R.total * bw}" y="0" width="${Math.max(1, (o.x1 - o.x0) / R.total * bw)}" height="${bh}" fill="${TT[o.type].c}"${o.type === 'wheel' ? ' opacity=".5"' : ''}/>`;
+    const mx = x / R.total * bw;
+    b += `<rect x="0" y="0" width="${mx}" height="${bh}" fill="var(--bg)" opacity=".6"/><rect x="${mx - 2}" y="0" width="4" height="${bh}" fill="var(--ink)"/>`;
+    h.hBar.innerHTML = b;
+  }
+  // zoomed profile: 600 m behind, 4 km ahead
+  const sv = h.hSvg, W = sv.clientWidth, H = sv.clientHeight;
+  if (!W || !H) return;
+  const span = Math.min(4600, R.total), b1 = Math.min(R.total, Math.max(0, x - 600) + span), b0 = Math.max(0, b1 - span);
+  const segs = R.segs.filter(q => q.x + q.len > b0 && q.x < b1), alts = segs.map(q => q.alt);
+  const lo = Math.min(...alts), sp = Math.max(Math.max(...alts) - lo, 25), pad = { l: 2, r: 2, t: 22, b: 30 }, base = H - pad.b;
+  const X = v => pad.l + (v - b0) / (b1 - b0) * (W - pad.l - pad.r), Y = a => pad.t + (1 - (a - lo) / sp) * (base - pad.t);
+  let out = '';
+  for (const q of segs) out += `<path d="M${X(q.x)} ${base}L${X(q.x)} ${Y(q.alt)}L${X(q.x + q.len)} ${Y(q.alt + q.g * q.len)}L${X(q.x + q.len)} ${base}Z" fill="${gradeCol(q.g)}" stroke="${gradeCol(q.g)}" stroke-width=".6"/>`;
+  out += `<path d="${segs.map((q, j) => (j ? 'L' : 'M') + X(q.x) + ' ' + Y(q.alt)).join('')}" fill="none" stroke="var(--ink)" stroke-width="1.5"/>`;
+  for (const o of T) if (o.x1 > b0 && o.x0 < b1) out += `<rect x="${X(Math.max(o.x0, b0))}" y="${base + 3}" width="${Math.max(1, X(Math.min(o.x1, b1)) - X(Math.max(o.x0, b0)))}" height="8" fill="${TT[o.type].c}"${o.type === 'wheel' ? ' opacity=".5"' : ''}/>`;
+  for (let k = Math.ceil(b0 / 1000) * 1000; k <= b1; k += 1000) out += `<text x="${X(k)}" y="${H - 4}" font-size="12" text-anchor="middle" fill="var(--mut)">${k / 1000}</text>`;
+  for (const c of S.climbs) {
+    const cx = X(c.x); if (cx < 0 || cx > W) continue;
+    out += `<circle cx="${cx}" cy="11" r="10" fill="${c.risk === 'high' ? 'var(--r)' : 'var(--ink)'}"/><text x="${cx}" y="15" font-size="12" font-weight="700" text-anchor="middle" fill="var(--bg)">${c.n}</text>`;
+  }
+  const mx = X(x), my = Y(s.alt + s.g * (x - s.x));
+  out += `<rect x="${pad.l}" y="${pad.t - 4}" width="${Math.max(0, mx - pad.l)}" height="${base - pad.t + 4}" fill="var(--bg)" opacity=".45"/>`;
+  out += `<line x1="${mx}" x2="${mx}" y1="${pad.t - 4}" y2="${base}" stroke="var(--ink)" stroke-width="2"/><circle cx="${mx}" cy="${my}" r="6" fill="var(--b)" stroke="var(--bg)" stroke-width="2"/>`;
+  sv.innerHTML = out;
+}
+
+function openHud() {
+  if (!R || !S) return;
+  const s = loadLive();
+  hud.hidden = false; document.body.style.overflow = 'hidden';
+  status(s && s.x > 0 ? `Resuming from ${km(L.x)} km. Press “Back to start” to start over.` : L.bt ? 'Position is computed from your power.' : 'Without a power meter the position follows the plan. Check against the distance in Rouvy and correct it: the speed adjusts itself.');
+  drawHud(); h.hGo.focus();
+}
+function closeHud() { hud.hidden = true; document.body.style.overflow = ''; saveLive(); }
+
+// Bluetooth power: Cycling Power (0x1818) or FTMS Indoor Bike Data (0x1826)
+function ftmsPower(dv) {
+  const f = dv.getUint16(0, true); let o = 2;
+  if (!(f & 1)) o += 2; if (f & 2) o += 2; if (f & 4) o += 2; if (f & 8) o += 2; if (f & 16) o += 3; if (f & 32) o += 2;
+  return f & 64 && dv.byteLength >= o + 2 ? dv.getInt16(o, true) : null;
+}
+const pushP = p => { if (p != null && p >= 0 && p < 3000) L.pw.push([performance.now(), p]); };
+async function btConnect() {
+  if (!navigator.bluetooth) { status('There is no Bluetooth in this window. It works in Chrome on Android and on the Mac when the page is opened directly. Without a power meter the position follows the plan.'); return; }
+  try {
+    const dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [0x1818] }, { services: [0x1826] }] });
+    status(`Connecting to ${dev.name || 'the meter'}…`);
+    const g = await dev.gatt.connect(); let ok = false;
+    try { const c = await (await g.getPrimaryService(0x1818)).getCharacteristic(0x2a63); c.addEventListener('characteristicvaluechanged', e => pushP(e.target.value.getInt16(2, true))); await c.startNotifications(); ok = true; } catch (e) {}
+    if (!ok) { const c = await (await g.getPrimaryService(0x1826)).getCharacteristic(0x2ad2); c.addEventListener('characteristicvaluechanged', e => pushP(ftmsPower(e.target.value))); await c.startNotifications(); }
+    L.bt = dev; h.hBt.textContent = dev.name || 'Meter connected';
+    status('Position is computed from your power and the route physics.');
+    dev.addEventListener('gattserverdisconnected', () => { L.bt = null; h.hBt.textContent = 'Power meter'; status('Meter disconnected: the position follows the plan, correct it by hand.'); });
+  } catch (e) {
+    if (e.name === 'NotFoundError') status('No meter chosen. If it isn’t in the list, Rouvy already holds it and it won’t accept a second connection.');
+    else status(e.name === 'SecurityError' ? 'Bluetooth is blocked in this window. Without a power meter the position follows the plan.' : `Couldn’t connect: ${e.message}`);
+  }
+}
+
+function onKey(e) {
+  if (hud.hidden || e.target.tagName === 'INPUT') return;
+  if (e.code === 'Space') { e.preventDefault(); setRun(!L.run); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); setX(L.x + 100); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); setX(L.x - 100); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); setX(L.x + 1000); }
+  else if (e.key === 'ArrowDown') { e.preventDefault(); setX(L.x - 1000); }
+  else if (e.key === 'Escape' && !L.ov) closeHud();
+}
+window.addEventListener('keydown', onKey);
+$('raceBtn').addEventListener('click', openHud);
+h.hGo.addEventListener('click', () => setRun(!L.run));
+h.hBt.addEventListener('click', btConnect);
+h.hZero.addEventListener('click', zeroRace);
+function planJson() {
+  const W0 = st.wp * 1000, col = { wheel: '#6b737c', pos: '#5b8cff', weak: '#e5302a', hard: '#ff8a00', rec: '#9db7ee', sprint: '#ffffff', attack: '#a78bfa', start: '#22d3ee' };
+  return JSON.stringify({ name: st.routeSrc, total: R.total, step: 50,
+    alt: R.segs.map(s => +s.alt.toFixed(1)).concat([+(R.segs.at(-1).alt + R.segs.at(-1).g * 50).toFixed(1)]),
+    grade: R.segs.map(s => +s.g.toFixed(4)), need: S.trace.map(t => Math.round(t.p)), speed: S.trace.map(t => +t.v.toFixed(2)),
+    wbal: S.trace.map(t => +(Math.max(0, t.w) / W0).toFixed(3)),
+    tactics: T.map(o => ({ x0: o.x0, x1: o.x1, type: o.type, dur: o.d || null, p: o.p || null, label: TT[o.type].l, txt: o.txt, color: col[o.type] })),
+    climbs: S.climbs.map(c => ({ x: c.x, n: c.n, risk: c.risk })),
+    mass: st.mass, cp: st.cp, wp: st.wp * 1000, mmp: st.mmp, sprintP: Math.round(pickSprint().p), sprintD: pickSprint().d,
+    p30: Math.round(Core.mmpAt(st.mmp, 30)), p60: Math.round(Core.mmpAt(st.mmp, 60)) });
+}
+$('hMac').addEventListener('click', async () => {
+  const j = planJson(), ta = $('hJson');
+  try { await navigator.clipboard.writeText(j); ta.hidden = true; status('Plan copied. In RaceOverlay press “Paste plan from clipboard”.'); }
+  catch (e) { ta.value = j; ta.hidden = false; ta.focus(); ta.select(); status('Copy the text below (⌘C) and paste it into RaceOverlay.'); }
+});
+h.hClose.addEventListener('click', () => L.ov ? setOverlay(false) : closeHud());
+hud.querySelectorAll('[data-d]').forEach(b => b.addEventListener('click', () => setX(L.x + +b.dataset.d)));
+const setHere = () => { const v = parseFloat(String(h.hSet.value).replace(',', '.')); if (isFinite(v)) { setX(v * 1000); status(`Position: ${km(L.x)} km. Speed correction ×${L.k.toFixed(2)}`); } h.hSet.value = ''; };
+h.hSetB.addEventListener('click', setHere);
+h.hSet.addEventListener('keydown', e => { if (e.key === 'Enter') setHere(); });
+document.addEventListener('visibilitychange', () => { if (L.run && document.visibilityState === 'visible' && navigator.wakeLock && !L.lock) navigator.wakeLock.request('screen').then(l => L.lock = l).catch(() => {}); });
+
+// macOS / Windows: installed desktop app → floating window over Rouvy
+const OV = { frame: false, alwaysOnTop: true, dragHeight: 0, hasShadow: true, roundedCorners: true, resizable: true, width: 460, height: 360, minWidth: 320, minHeight: 230 };
+const KEYS = [['Alt+Shift+Space', () => setRun(!L.run)], ['Alt+Shift+Right', () => setX(L.x + 100)], ['Alt+Shift+Left', () => setX(L.x - 100)], ['Alt+Shift+Up', () => setX(L.x + 1000)], ['Alt+Shift+Down', () => setX(L.x - 1000)]];
+async function setOverlay(on) {
+  if (!DK) return;
+  try {
+    if (on) { const p = await DK.permissions.request(['overlay', 'shortcuts']); if (p.overlay !== 'granted') { status('Without permission for a floating window the overlay won’t turn on.'); return; } }
+    try { localStorage.setItem('raceplanOv', on ? '1' : ''); } catch (e) {}
+    saveLive();
+    const r = await DK.window.setOptions(on ? OV : {});
+    if (r.applied === 'next_open') status('The window will change the next time the app starts.');
+  } catch (e) { status(`Failed: ${e.message}`); }
+}
+async function initDesktop() {
+  let d = null; try { d = await window.claude?.use('desktop'); } catch (e) {}
+  if (!d) return;
+  if (!d.window) {
+    const s = await d.install?.state().catch(() => 'unavailable');
+    if (s === 'available' || (s === 'installed' && d.install.open)) {
+      h.hInst.hidden = false; h.hInst.textContent = s === 'installed' ? 'Open the overlay app' : 'Overlay for Mac: install as an app';
+      h.hInst.onclick = () => d.install[s === 'installed' ? 'open' : 'request']().catch(() => {});
+    }
+    return;
+  }
+  DK = d; h.hOv.hidden = false;
+  const o = await d.window.getOptions().catch(() => null);
+  L.ov = !!(o && o.applied && o.applied.alwaysOnTop);
+  h.hOv.textContent = L.ov ? 'Normal window' : 'Over Rouvy';
+  h.hOv.onclick = () => setOverlay(!L.ov);
+  if (L.ov) {
+    hud.classList.add('ov'); openHud();
+    d.window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }).catch(() => {});
+    if (await d.permissions.state('shortcuts').catch(() => '') === 'granted') {
+      let n = 0; for (const [k, f] of KEYS) if (await d.globalShortcut.register(k, f).catch(() => false)) n++;
+      h.hKeys.hidden = !n;
+    }
+    const s = (() => { try { return JSON.parse(localStorage.getItem('raceplanLive') || 'null'); } catch (e) { return null; } })();
+    if (s && s.run) setRun(true);
+  }
+}
+initDesktop();
+
+ensureCP(); writeInputs(); run();
+}
+</script>
+</body>
+</html>

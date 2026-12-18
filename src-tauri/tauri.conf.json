@@ -1,0 +1,64 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "RaceWingman",
+  "version": "0.1.0",
+  "identifier": "local.raceplan.overlay",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run build",
+    "devUrl": "http://localhost:5173",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "macOSPrivateApi": true,
+    "windows": [
+      {
+        "label": "planner",
+        "title": "Race plan",
+        "url": "planner.html",
+        "width": 1240,
+        "height": 900
+      },
+      {
+        "label": "routes",
+        "title": "Routes",
+        "url": "routes.html",
+        "width": 860,
+        "height": 640,
+        "visible": false
+      },
+      {
+        "label": "profile",
+        "title": "Cyclist profile",
+        "url": "profile.html",
+        "width": 820,
+        "height": 680,
+        "visible": false
+      },
+      {
+        "label": "overlay",
+        "title": "RaceWingman",
+        "url": "overlay.html",
+        "width": 470,
+        "height": 426,
+        "x": 80,
+        "y": 80,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "visibleOnAllWorkspaces": true,
+        "skipTaskbar": true,
+        "resizable": true,
+        "acceptFirstMouse": true
+      }
+    ],
+    "security": { "csp": null }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["app"],
+    "category": "SportsGame",
+    "icon": ["icons/icon.png"],
+    "macOS": { "minimumSystemVersion": "14.0", "signingIdentity": "RaceOverlay Dev" }
+  }
+}

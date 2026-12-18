@@ -1,0 +1,47 @@
+# Rust
+target/
+**/*.rs.bk
+
+# Node / Vite
+node_modules/
+dist/
+.vite/
+*.local
+npm-debug.log*
+yarn-*.log*
+pnpm-debug.log*
+
+# Tauri
+src-tauri/gen/
+src-tauri/target/
+*.dmg
+
+# IDEs / editors
+.idea/
+*.iml
+.vscode/
+*.swp
+*~
+
+# macOS
+.DS_Store
+._*
+
+# Env / secrets / signing
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.key
+
+# Logs / misc
+*.log
+coverage/
+
+# Screen-reader recordings (RACEWINGMAN_FRAMES): frames and power.log
+racewingman-frames/
+power.log
+
+# Local tool output
+.playwright-mcp/
