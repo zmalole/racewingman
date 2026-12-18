@@ -7,6 +7,8 @@ A race planner and live overlay for indoor cycling races on macOS.
 
 Currently it reads Rouvy’s screen layout. Support for other apps is planned.
 
+RaceWingman is available in English only, and the overlay needs your cycling app set to English: it reads English labels from the screen and won’t work properly if the app uses another language.
+
 Built with Tauri 2: a Rust workspace for the logic and capture, and a Svelte 5 UI.
 
 <p align="center">
@@ -44,6 +46,7 @@ The four coach modes, each with your power now, the target and the cadence (or, 
 ## Requirements
 
 - macOS 14+ (uses ScreenCaptureKit and Vision; grant Screen Recording permission on first run)
+- Your cycling app (Rouvy) set to English
 - Rust (stable)
 - Node.js 20+
 
