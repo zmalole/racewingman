@@ -9,6 +9,11 @@ Currently it reads Rouvy’s screen layout. Support for other apps is planned.
 
 Built with Tauri 2: a Rust workspace for the logic and capture, and a Svelte 5 UI.
 
+<p align="center">
+  <img src="docs/images/overlay-race.gif" width="600" alt="The overlay during a real race: Bridge mode turns on about 50 m behind the group and counts the gap down, then Sprint mode takes over 110 m from the finish">
+  <br><sub>The overlay during a real race: a bridge to the group, then the finish sprint.</sub>
+</p>
+
 ## Features
 
 ### Planner
@@ -18,11 +23,23 @@ Built with Tauri 2: a Rust workspace for the logic and capture, and a Svelte 5 U
 - **Simulation**: physics model of speed on the route plus Skiba W′ balance, so you see where your anaerobic reserve runs out.
 - **Tactics**: climbs, attack points and the sprint, with target power per zone.
 
+![Planner: route profile with climbs, tactics bar, W′ balance and race summary](docs/images/planner.png)
+
+![Planner: plan by kilometre, with what to do in each zone](docs/images/planner-table.png)
+
 ### Overlay
 
 - Always-on-top, transparent HUD that stays over a full-screen app and doesn’t steal focus.
 - Reads distance, power and leaderboard gaps from the screen with on-device Apple Vision OCR.
 - Coach modes that switch on live: **sprint**, **your planned attack**, **bridge** (closing a gap to the group ahead) and **rival’s attack** (whether to answer or ride steady), each with a target power.
+
+<img src="docs/images/overlay.png" width="470" alt="Overlay between modes: distance, power the group needs, W′ left, grade, place in the group, profile ahead and the current zone">
+
+The four coach modes, each with your power now, the target and the cadence (or, for a bridge, the gap and how fast it’s closing):
+
+![Overlay coach modes: Sprint (green), My attack (purple), Rival’s attack (red) and Bridge (blue)](docs/images/overlay-modes.png)
+
+<sub>Rendered from the app’s UI with sample data. The rider name is made up.</sub>
 
 ## Requirements
 
