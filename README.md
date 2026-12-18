@@ -120,6 +120,7 @@ Screen parsing is per app; capture, coach and overlay are app-agnostic. To suppo
 
 - Zwift support
 - MyWhoosh support
+- Windows support
 
 ## Data and privacy
 
