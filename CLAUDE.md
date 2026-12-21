@@ -14,7 +14,10 @@ cargo test -p race-core coach::                  # one module's unit tests (name
 npm run check                     # svelte-check / TypeScript
 npm test                          # UI unit tests (node --test on ui/src/**/*.test.ts)
 node tools/golden.mjs             # regenerate fixtures/golden/*.json from the reference JS
+npm run format                    # Prettier (ui/, tools/) + cargo fmt
 ```
+
+Claude Code hooks (`.claude/settings.json`, scripts in `.claude/hooks/`): every Edit/MultiEdit/Write formats the file (rustfmt for `.rs`, Prettier for ts/js/svelte/css/html; `.prettierignore` keeps fixtures, JSON and `src-tauri/` untouched). On Stop, if the working tree is dirty, `cargo test --workspace`, `npm test` and `npm run check` run (3 min cap); a failure blocks stopping once and feeds the output back.
 
 Screen-reading debug tools (macOS only, `crates/capture/examples/`):
 - `cargo run -p race-capture --example ocr_png -- shot.png <total m> [--fast]` — OCR a screenshot and parse it
