@@ -10,6 +10,7 @@ mod panel;
 mod profile;
 mod routes;
 mod state;
+mod tray;
 
 pub fn run() {
     tauri::Builder::default()
@@ -59,6 +60,7 @@ pub fn run() {
                 }
             }
             hotkeys::setup(app);
+            tray::setup(app)?;
             profile::load(app.handle());
             routes::load(app.handle());
             live::load_plan(app.handle());
