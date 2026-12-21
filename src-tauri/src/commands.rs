@@ -87,7 +87,11 @@ pub fn hide_overlay(app: &AppHandle) -> Result<(), String> {
 /// ⌥⇧O: show the overlay if hidden, hide it otherwise.
 pub fn toggle_overlay(app: &AppHandle) -> Result<(), String> {
     let w = app.get_webview_window("overlay").ok_or("overlay window missing")?;
-    if w.is_visible().unwrap_or(false) { hide_overlay(app) } else { show_overlay(app) }
+    if w.is_visible().unwrap_or(false) {
+        hide_overlay(app)
+    } else {
+        show_overlay(app)
+    }
 }
 
 #[tauri::command]

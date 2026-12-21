@@ -9,10 +9,18 @@ use std::time::Instant;
 struct Any(&'static str);
 
 impl ScreenApp for Any {
-    fn name(&self) -> &'static str { self.0 }
-    fn owns_window(&self, app: &str, bundle_id: &str) -> bool { app.contains(self.0) || bundle_id.contains(self.0) }
-    fn parse(&self, obs: &[Observation], total: f64) -> race_core::screen::Reading { race_core::screen::rouvy::parse(obs, total) }
-    fn detail(&self, obs: &[Observation]) -> Option<Region> { race_core::screen::APPS[0].detail(obs) }
+    fn name(&self) -> &'static str {
+        self.0
+    }
+    fn owns_window(&self, app: &str, bundle_id: &str) -> bool {
+        app.contains(self.0) || bundle_id.contains(self.0)
+    }
+    fn parse(&self, obs: &[Observation], total: f64) -> race_core::screen::Reading {
+        race_core::screen::rouvy::parse(obs, total)
+    }
+    fn detail(&self, obs: &[Observation]) -> Option<Region> {
+        race_core::screen::APPS[0].detail(obs)
+    }
 }
 
 fn main() {
@@ -24,7 +32,12 @@ fn main() {
     let app: &'static Any = Box::leak(Box::new(Any(name)));
     let t = Instant::now();
     let f = capture(&[app], Some(&out)).unwrap_or_else(|e| panic!("{e}"));
-    eprintln!("{} boxes in {} ms; detail region {:?}", f.obs.len(), t.elapsed().as_millis(), app.detail(&f.obs));
+    eprintln!(
+        "{} boxes in {} ms; detail region {:?}",
+        f.obs.len(),
+        t.elapsed().as_millis(),
+        app.detail(&f.obs)
+    );
     let t = Instant::now();
     let _ = capture(&[app], None);
     eprintln!("again without saving: {} ms", t.elapsed().as_millis());

@@ -51,16 +51,27 @@ pub fn view_of(st: &AppState) -> RaceView {
 
 pub fn view(race: &Race, plan: Option<&Plan>) -> RaceView {
     RaceView {
-        x: race.x, run: race.run, k: race.k, msg: race.msg.clone(),
+        x: race.x,
+        run: race.run,
+        k: race.k,
+        msg: race.msg.clone(),
         w_frac: plan.map_or(1.0, |p| race.w_frac(p)),
         w_live: race.power_live(),
-        screen: race.screen.clone(), locked: race.locked, app: race.app.clone(), power: race.power,
+        screen: race.screen.clone(),
+        locked: race.locked,
+        app: race.app.clone(),
+        power: race.power,
         coach: race.coach.view(),
     }
 }
 
 #[derive(Serialize, Deserialize)]
-struct Saved { race: Race, name: String, total: f64, at: u64 }
+struct Saved {
+    race: Race,
+    name: String,
+    total: f64,
+    at: u64,
+}
 
 fn now_s() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
@@ -68,7 +79,15 @@ fn now_s() -> u64 {
 
 fn save(app: &AppHandle, race: &Race, plan: &Plan) {
     if let Ok(s) = app.store(STORE) {
-        s.set("live", json!(Saved { race: race.clone(), name: plan.name.clone(), total: plan.total, at: now_s() }));
+        s.set(
+            "live",
+            json!(Saved {
+                race: race.clone(),
+                name: plan.name.clone(),
+                total: plan.total,
+                at: now_s()
+            }),
+        );
         let _ = s.save();
     }
 }
@@ -78,10 +97,16 @@ fn load(app: &AppHandle, plan: &Plan) -> Option<Race> {
     let v = app.store(STORE).ok()?.get("live")?;
     let s: Saved = serde_json::from_value(v).ok()?;
     let age = now_s().saturating_sub(s.at);
-    if s.name != plan.name || s.total != plan.total || age > MAX_AGE_S { return None; }
+    if s.name != plan.name || s.total != plan.total || age > MAX_AGE_S {
+        return None;
+    }
     let mut r = s.race;
     r.run = r.run && age <= RESUME_RUN_S;
-    r.msg = if r.x > 0.0 { format!("Resuming from {} km. Press “Back to start” to start over.", km(r.x)) } else { String::new() };
+    r.msg = if r.x > 0.0 {
+        format!("Resuming from {} km. Press “Back to start” to start over.", km(r.x))
+    } else {
+        String::new()
+    };
     Some(r)
 }
 
@@ -98,9 +123,18 @@ pub fn save_plan(app: &AppHandle, plan: &Plan) {
 
 /// At launch: the last plan, with its race position if it's recent.
 pub fn load_plan(app: &AppHandle) {
-    let Some(plan) = app.store(PLAN_STORE).ok().and_then(|s| s.get("plan")).and_then(|v| serde_json::from_value::<Plan>(v).ok()) else { return };
+    let Some(plan) = app
+        .store(PLAN_STORE)
+        .ok()
+        .and_then(|s| s.get("plan"))
+        .and_then(|v| serde_json::from_value::<Plan>(v).ok())
+    else {
+        return;
+    };
     let st = app.state::<AppState>();
-    if st.plan.lock().unwrap().is_some() { return; } // the planner was quicker
+    if st.plan.lock().unwrap().is_some() {
+        return;
+    } // the planner was quicker
     *st.plan.lock().unwrap() = Some(plan.clone());
     let _ = app.emit("plan:changed", &plan);
     on_plan(app, None, &plan);
@@ -123,7 +157,9 @@ pub fn dispatch(app: &AppHandle, cmd: RaceCmd) -> RaceView {
     let plan = st.plan.lock().unwrap();
     let mut race = st.race.lock().unwrap();
     race.apply(plan.as_ref(), cmd, st.now());
-    if let Some(p) = plan.as_ref() { save(app, &race, p); }
+    if let Some(p) = plan.as_ref() {
+        save(app, &race, p);
+    }
     emit(app, &race, plan.as_ref());
     view(&race, plan.as_ref())
 }
@@ -151,7 +187,9 @@ pub fn start(app: AppHandle) {
             let plan = st.plan.lock().unwrap();
             let Some(p) = plan.as_ref() else { continue };
             let mut race = st.race.lock().unwrap();
-            if !race.run && !race.coach.testing() && !race.power_live() { continue; }
+            if !race.run && !race.coach.testing() && !race.power_live() {
+                continue;
+            }
             let was_running = race.run;
             race.tick(p, dt, st.now());
             if was_running && (!race.run || saved.elapsed() >= Duration::from_secs(3)) {
@@ -187,12 +225,16 @@ mod tests {
         let reader = {
             let st = st.clone();
             std::thread::spawn(move || {
-                for _ in 0..10_000 { let _ = view_of(&st); std::thread::yield_now(); }
+                for _ in 0..10_000 {
+                    let _ = view_of(&st);
+                    std::thread::yield_now();
+                }
                 let _ = tx.send(());
             })
         };
         for _ in 0..2 {
-            rx.recv_timeout(Duration::from_secs(10)).expect("deadlock: view_of and the tick thread lock in opposite orders");
+            rx.recv_timeout(Duration::from_secs(10))
+                .expect("deadlock: view_of and the tick thread lock in opposite orders");
         }
         tick.join().unwrap();
         reader.join().unwrap();

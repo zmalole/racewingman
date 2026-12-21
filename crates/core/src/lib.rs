@@ -5,14 +5,14 @@ pub mod defaults;
 pub mod fit;
 pub mod gpx;
 pub mod js;
-pub mod screen;
 pub mod physics;
 pub mod plan;
 pub mod planner;
 pub mod power;
 pub mod race;
-pub mod rouvy;
 pub mod route;
+pub mod rouvy;
+pub mod screen;
 pub mod sim;
 pub mod tactics;
 

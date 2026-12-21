@@ -21,11 +21,20 @@ pub struct AppState {
 
 impl AppState {
     /// Seconds since start on the shared clock.
-    pub fn now(&self) -> f64 { self.t0.elapsed().as_secs_f64() }
+    pub fn now(&self) -> f64 {
+        self.t0.elapsed().as_secs_f64()
+    }
 }
 
 impl Default for AppState {
     fn default() -> Self {
-        AppState { plan: Mutex::new(None), race: Mutex::new(Race::default()), rides: Mutex::new(Vec::new()), routes: Mutex::new(Library::default()), zoom: Mutex::new(1.0), t0: Instant::now() }
+        AppState {
+            plan: Mutex::new(None),
+            race: Mutex::new(Race::default()),
+            rides: Mutex::new(Vec::new()),
+            routes: Mutex::new(Library::default()),
+            zoom: Mutex::new(1.0),
+            t0: Instant::now(),
+        }
     }
 }

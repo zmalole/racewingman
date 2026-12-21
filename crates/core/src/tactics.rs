@@ -50,26 +50,56 @@ pub struct SprintPick {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
-pub enum ZoneType { Wheel, Pos, Weak, Hard, Rec, Sprint, Attack, Start }
+pub enum ZoneType {
+    Wheel,
+    Pos,
+    Weak,
+    Hard,
+    Rec,
+    Sprint,
+    Attack,
+    Start,
+}
 
 impl ZoneType {
     pub fn as_str(self) -> &'static str {
         use ZoneType::*;
-        match self { Wheel => "wheel", Pos => "pos", Weak => "weak", Hard => "hard", Rec => "rec", Sprint => "sprint", Attack => "attack", Start => "start" }
+        match self {
+            Wheel => "wheel",
+            Pos => "pos",
+            Weak => "weak",
+            Hard => "hard",
+            Rec => "rec",
+            Sprint => "sprint",
+            Attack => "attack",
+            Start => "start",
+        }
     }
     pub fn label(self) -> &'static str {
         use ZoneType::*;
         match self {
-            Wheel => "In the wheel", Pos => "Move up", Weak => "Weak zone 3–20 min", Hard => "Hard",
-            Rec => "Recovery", Sprint => "Sprint", Attack => "My attack", Start => "Start",
+            Wheel => "In the wheel",
+            Pos => "Move up",
+            Weak => "Weak zone 3–20 min",
+            Hard => "Hard",
+            Rec => "Recovery",
+            Sprint => "Sprint",
+            Attack => "My attack",
+            Start => "Start",
         }
     }
     /// Colour used in the overlay plan (planner `planJson` palette).
     pub fn color(self) -> &'static str {
         use ZoneType::*;
         match self {
-            Wheel => "#6b737c", Pos => "#5b8cff", Weak => "#e5302a", Hard => "#ff8a00",
-            Rec => "#9db7ee", Sprint => "#ffffff", Attack => "#a78bfa", Start => "#22d3ee",
+            Wheel => "#6b737c",
+            Pos => "#5b8cff",
+            Weak => "#e5302a",
+            Hard => "#ff8a00",
+            Rec => "#9db7ee",
+            Sprint => "#ffffff",
+            Attack => "#a78bfa",
+            Start => "#22d3ee",
         }
     }
 }
@@ -89,14 +119,25 @@ pub struct Zone {
 
 impl Zone {
     fn new(kind: ZoneType, x0: f64, x1: f64, txt: impl Into<String>) -> Self {
-        Zone { kind, x0, x1, d: None, p: None, txt: txt.into() }
+        Zone {
+            kind,
+            x0,
+            x1,
+            d: None,
+            p: None,
+            txt: txt.into(),
+        }
     }
 }
 
 /// Start surge target: passport max for that duration (you’re fresh), 3% margin.
 /// Big Rouvy fields hold 50+ km/h for ~3 min, so the default surge is 180 s, ridden evenly.
 pub fn start_p(r: &Rider) -> f64 {
-    if r.start_d > 0.0 { round5(mmp_at_or(r.mmp, r.start_d, r.cp * 1.5) * 0.97) } else { 0.0 }
+    if r.start_d > 0.0 {
+        round5(mmp_at_or(r.mmp, r.start_d, r.cp * 1.5) * 0.97)
+    } else {
+        0.0
+    }
 }
 
 /// Planned attacks: passport max for the duration, capped by W′ left at that point; 3% margin.
@@ -121,11 +162,23 @@ pub fn plan_attacks(s0: &SimResult, route: &Route, r: &Rider, attacks: &[AttackI
 
 /// Up to two attacks on short climbs where your 15–60 s power beats the pack’s most.
 pub fn suggest_attacks(s0: &SimResult, route: &Route, r: &Rider) -> Vec<AttackInput> {
-    let pf = |d: f64| if d <= 30.0 { 1.7 } else if d <= 60.0 { 1.5 } else if d <= 120.0 { 1.32 } else { 1.15 };
+    let pf = |d: f64| {
+        if d <= 30.0 {
+            1.7
+        } else if d <= 60.0 {
+            1.5
+        } else if d <= 120.0 {
+            1.32
+        } else {
+            1.15
+        }
+    };
     let last = s0.trace.len() - 1;
     let mut c: Vec<(AttackInput, f64)> = Vec::new();
     for cl in &s0.climbs {
-        if cl.t > 180.0 || cl.t < 10.0 { continue; }
+        if cl.t > 180.0 || cl.t < 10.0 {
+            continue;
+        }
         let d = round5((cl.t * 0.5).clamp(15.0, 60.0));
         let top = cl.x + cl.len;
         let score = mmp_at(r.mmp, d).unwrap_or(0.0) / r.mass / (r.pack * pf(d) * r.aggr);
@@ -133,7 +186,13 @@ pub fn suggest_attacks(s0: &SimResult, route: &Route, r: &Rider) -> Vec<AttackIn
         let x0 = cl.x.max(top - v * d);
         let wi = s0.trace[(x0 / 50.0).floor() as usize].w;
         if score >= 1.1 && wi > r.wp * 0.5 && route.total - top > 800.0 {
-            c.push((AttackInput { km: round(x0 / 100.0) / 10.0, d }, score));
+            c.push((
+                AttackInput {
+                    km: round(x0 / 100.0) / 10.0,
+                    d,
+                },
+                score,
+            ));
         }
     }
     c.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
@@ -145,16 +204,33 @@ pub fn suggest_attacks(s0: &SimResult, route: &Route, r: &Rider) -> Vec<AttackIn
 /// Sprint: 15 s if it’s still ≥95% fresh at the finish, else 10 s; start distance from speed on the final gradient.
 pub fn pick_sprint(route: &Route, s: &SimResult, r: &Rider) -> SprintPick {
     let last = route.segs[route.segs.len() - 1];
-    let o = Env { crr: 0.004, rho: 1.2, cda: r.cda, eff: 0.976 };
+    let o = Env {
+        crr: 0.004,
+        rho: 1.2,
+        cda: r.cda,
+        eff: 0.976,
+    };
     let s15 = s.sprint_at(15.0);
-    let pick = if s15.avail / s15.fresh.unwrap_or(0.0) > 0.95 { s15 } else { s.sprint_at(10.0) };
+    let pick = if s15.avail / s15.fresh.unwrap_or(0.0) > 0.95 {
+        s15
+    } else {
+        s.sprint_at(10.0)
+    };
     let (mut lo, mut hi) = (3.0, 30.0);
     for _ in 0..50 {
         let m = (lo + hi) / 2.0;
         let pw = ((r.mass + r.bike) * 9.81 * (last.g + o.crr) + 0.5 * o.rho * o.cda * 0.9 * m * m) * m / o.eff;
-        if pw > pick.avail { hi = m } else { lo = m }
+        if pw > pick.avail {
+            hi = m
+        } else {
+            lo = m
+        }
     }
-    SprintPick { d: pick.d, p: pick.avail, m: round(lo * pick.d / 10.0) * 10.0 }
+    SprintPick {
+        d: pick.d,
+        p: pick.avail,
+        m: round(lo * pick.d / 10.0) * 10.0,
+    }
 }
 
 /// Splits the race into tactic zones; gaps are filled with "wheel".
@@ -167,22 +243,54 @@ pub fn build_tactics(route: &Route, s: &SimResult, r: &Rider, atk: &[PlannedAtta
     let dt = |i: usize| tr[i].t - if i > 0 { tr[i - 1].t } else { 0.0 };
     let hot = |i: usize| tr[i].p > cp * 1.02 && !in_atk(tr[i].x) && tr[i].t > r.start_d + 5.0;
 
-    struct Effort { kind: ZoneType, x0: f64, x1: f64, t: f64, p: f64, pct: f64 }
+    struct Effort {
+        kind: ZoneType,
+        x0: f64,
+        x1: f64,
+        t: f64,
+        p: f64,
+        pct: f64,
+    }
     let mut z: Vec<Effort> = Vec::new();
     let mut i = 0;
     while i < n {
         if hot(i) {
             let (mut j, mut k) = (i, i);
             while k < n {
-                if hot(k) { j = k; k += 1; } else if k - j <= 2 { k += 1; } else { break; }
+                if hot(k) {
+                    j = k;
+                    k += 1;
+                } else if k - j <= 2 {
+                    k += 1;
+                } else {
+                    break;
+                }
             }
             let (mut t, mut e) = (0.0, 0.0);
-            for q in i..=j { t += dt(q); e += tr[q].p * dt(q); }
+            for q in i..=j {
+                t += dt(q);
+                e += tr[q].p * dt(q);
+            }
             let p = e / t;
             let pct = mmp_at(r.mmp, t).filter(|&l| l != 0.0).map_or(1.0, |l| p / l);
             if t >= 15.0 {
-                let kind = if t >= 150.0 && pct > 0.8 { Some(Weak) } else if pct > 0.85 { Some(Hard) } else { None };
-                if let Some(kind) = kind { z.push(Effort { kind, x0: tr[i].x, x1: tr[j].x + 50.0, t, p, pct }); }
+                let kind = if t >= 150.0 && pct > 0.8 {
+                    Some(Weak)
+                } else if pct > 0.85 {
+                    Some(Hard)
+                } else {
+                    None
+                };
+                if let Some(kind) = kind {
+                    z.push(Effort {
+                        kind,
+                        x0: tr[i].x,
+                        x1: tr[j].x + 50.0,
+                        t,
+                        p,
+                        pct,
+                    });
+                }
             }
             i = j + 1;
         } else {
@@ -205,13 +313,32 @@ pub fn build_tactics(route: &Route, s: &SimResult, r: &Rider, atk: &[PlannedAtta
                 fmt_d(e.t), round(e.p), dec1(e.p / r.mass), round(e.pct * 100.0), round(mmp_at(r.mmp, e.t).unwrap_or(0.0) * 0.95)
             )
         } else {
-            format!("{} at ~{} W — {}% of max. Stay in the wheel, keep out of the wind.", fmt_d(e.t), round(e.p), round(e.pct * 100.0))
+            format!(
+                "{} at ~{} W — {}% of max. Stay in the wheel, keep out of the wind.",
+                fmt_d(e.t),
+                round(e.p),
+                round(e.pct * 100.0)
+            )
         };
-        out.push(Zone { kind: e.kind, x0: e.x0, x1: e.x1, d: None, p: Some(e.p), txt });
+        out.push(Zone {
+            kind: e.kind,
+            x0: e.x0,
+            x1: e.x1,
+            d: None,
+            p: Some(e.p),
+            txt,
+        });
         let mut r1 = e.x1;
-        while r1 < fin - 1500.0 && r1 - e.x1 < 1500.0 { r1 += 50.0; }
+        while r1 < fin - 1500.0 && r1 - e.x1 < 1500.0 {
+            r1 += 50.0;
+        }
         if r1 > e.x1 + 300.0 {
-            out.push(Zone::new(Rec, e.x1, r1, "Recover: below CP your W′ comes back. Drink, don’t close gaps yourself."));
+            out.push(Zone::new(
+                Rec,
+                e.x1,
+                r1,
+                "Recover: below CP your W′ comes back. Drink, don’t close gaps yourself.",
+            ));
         }
     }
     for a in atk {
@@ -230,7 +357,9 @@ pub fn build_tactics(route: &Route, s: &SimResult, r: &Rider, atk: &[PlannedAtta
     if r.start_d > 0.0 {
         let p0 = start_p(r);
         let mut k = 0;
-        while k < n - 1 && tr[k].t < r.start_d { k += 1; }
+        while k < n - 1 && tr[k].t < r.start_d {
+            k += 1;
+        }
         out.push(Zone {
             kind: Start, x0: 0.0, x1: (tr[k].x + 50.0).max(100.0), d: Some(r.start_d), p: Some(p0),
             txt: format!(
@@ -245,7 +374,13 @@ pub fn build_tactics(route: &Route, s: &SimResult, r: &Rider, atk: &[PlannedAtta
     let sp_txt = if sp.p < mmp_at(r.mmp, sp.d).unwrap_or(0.0) * 0.6 {
         format!("Almost nothing left for a sprint (~{} m to the finish): stay on the wheel to the line, keep your place in the group.", num(sp.m))
     } else {
-        format!("Sprint from {} km (~{} m before the finish): {} s at ~{} W.", km(sp_start), num(sp.m), num(sp.d), round(sp.p))
+        format!(
+            "Sprint from {} km (~{} m before the finish): {} s at ~{} W.",
+            km(sp_start),
+            num(sp.m),
+            num(sp.d),
+            round(sp.p)
+        )
     };
     out.push(Zone::new(Sprint, sp_start, fin, sp_txt));
 
@@ -255,19 +390,29 @@ pub fn build_tactics(route: &Route, s: &SimResult, r: &Rider, atk: &[PlannedAtta
     for mut o in out {
         if let Some(prev) = clean.last_mut() {
             if o.x0 < prev.x1 {
-                if matches!(o.kind, Pos | Rec) { o.x0 = prev.x1 } else { prev.x1 = o.x0 }
+                if matches!(o.kind, Pos | Rec) {
+                    o.x0 = prev.x1
+                } else {
+                    prev.x1 = o.x0
+                }
             }
         }
-        if o.x1 - o.x0 >= 50.0 { clean.push(o); }
+        if o.x1 - o.x0 >= 50.0 {
+            clean.push(o);
+        }
     }
     // Fill gaps with "wheel".
     let mut t_out = Vec::new();
     let mut x = 0.0;
     for o in clean.into_iter().filter(|o| o.x1 - o.x0 >= 50.0) {
-        if o.x0 - x >= 50.0 { t_out.push(Zone::new(Wheel, x, o.x0, "Sit in the wheel mid-group, save energy.")); }
+        if o.x0 - x >= 50.0 {
+            t_out.push(Zone::new(Wheel, x, o.x0, "Sit in the wheel mid-group, save energy."));
+        }
         x = o.x1;
         t_out.push(o);
     }
-    if fin - x >= 50.0 { t_out.push(Zone::new(Wheel, x, fin, "Sit in the wheel.")); }
+    if fin - x >= 50.0 {
+        t_out.push(Zone::new(Wheel, x, fin, "Sit in the wheel."));
+    }
     t_out
 }

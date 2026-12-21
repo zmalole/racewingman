@@ -57,7 +57,13 @@ pub enum Mode {
 /// What the test menu can fake.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
-pub enum TestMode { Sprint, Mine, Attack, Bridge, Position }
+pub enum TestMode {
+    Sprint,
+    Mine,
+    Attack,
+    Bridge,
+    Position,
+}
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct PosAdvice {
@@ -66,7 +72,12 @@ pub struct PosAdvice {
     pub text: String,
 }
 
-fn adv(target: &str, text: String) -> Option<PosAdvice> { Some(PosAdvice { target: target.into(), text }) }
+fn adv(target: &str, text: String) -> Option<PosAdvice> {
+    Some(PosAdvice {
+        target: target.into(),
+        text,
+    })
+}
 
 /// What the overlay shows.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
@@ -151,13 +162,19 @@ impl Track {
         let ok = match (self.pts.back().copied(), self.held) {
             (None, _) => true,
             (Some(last), _) if fits(last) => true,
-            (_, Some(h)) if fits(h) => { self.pts.clear(); self.pts.push_back(h); true } // a real jump: two readings agree
+            (_, Some(h)) if fits(h) => {
+                self.pts.clear();
+                self.pts.push_back(h);
+                true
+            } // a real jump: two readings agree
             _ => false,
         };
         if ok {
             self.pts.push_back((t, ahead));
             self.held = None;
-            if ahead.abs() <= G as f64 { self.near_at = Some(t); }
+            if ahead.abs() <= G as f64 {
+                self.near_at = Some(t);
+            }
         } else {
             self.held = Some((t, ahead));
         }
@@ -172,10 +189,16 @@ impl Track {
     }
 }
 
-fn round5(x: f64) -> f64 { round(x / 5.0) * 5.0 }
+fn round5(x: f64) -> f64 {
+    round(x / 5.0) * 5.0
+}
 
 fn fmt_dist(m: f64) -> String {
-    if m < 1000.0 { format!("{} m", ((m / 10.0).round() * 10.0).max(0.0)) } else { format!("{} km", km(m)) }
+    if m < 1000.0 {
+        format!("{} m", ((m / 10.0).round() * 10.0).max(0.0))
+    } else {
+        format!("{} km", km(m))
+    }
 }
 
 fn idx(p: &Plan, x: f64) -> usize {
@@ -185,8 +208,15 @@ fn idx(p: &Plan, x: f64) -> usize {
 
 /// Zone at `x` (port of `zoneIndex`).
 pub fn zone_index(p: &Plan, x: f64) -> Option<usize> {
-    if p.tactics.is_empty() { return None; }
-    Some(p.tactics.iter().position(|t| x >= t.x0 && x < t.x1).unwrap_or(if x >= p.total - 1.0 { p.tactics.len() - 1 } else { 0 }))
+    if p.tactics.is_empty() {
+        return None;
+    }
+    Some(
+        p.tactics
+            .iter()
+            .position(|t| x >= t.x0 && x < t.x1)
+            .unwrap_or(if x >= p.total - 1.0 { p.tactics.len() - 1 } else { 0 }),
+    )
 }
 
 fn kind(p: &Plan, zi: Option<usize>) -> &str {
@@ -196,17 +226,25 @@ fn kind(p: &Plan, zi: Option<usize>) -> &str {
 /// Your best power for `d` s from the passport; past the data, CP + W′/d.
 pub fn passport(p: &Plan, d: f64) -> Option<f64> {
     let m = p.mmp.as_ref()?;
-    let mut pts: Vec<(f64, f64)> = m.iter().filter_map(|(k, v)| k.parse().ok().map(|k: f64| (k, *v))).collect();
+    let mut pts: Vec<(f64, f64)> = m
+        .iter()
+        .filter_map(|(k, v)| k.parse().ok().map(|k: f64| (k, *v)))
+        .collect();
     pts.sort_by(|a, b| a.0.total_cmp(&b.0));
     let (first, last) = (*pts.first()?, *pts.last()?);
-    if d <= first.0 { return Some(first.1); }
+    if d <= first.0 {
+        return Some(first.1);
+    }
     for w in pts.windows(2) {
         if d <= w[1].0 {
             let f = (d.ln() - w[0].0.ln()) / (w[1].0.ln() - w[0].0.ln());
             return Some(w[0].1 + (w[1].1 - w[0].1) * f);
         }
     }
-    Some(match (p.cp, p.wp) { (Some(cp), Some(wp)) => cp + wp / d, _ => last.1 })
+    Some(match (p.cp, p.wp) {
+        (Some(cp), Some(wp)) => cp + wp / d,
+        _ => last.1,
+    })
 }
 
 /// The best you can really hold for `d` s now: passport, capped by the W′ left (`w`, J); 3% margin.
@@ -224,7 +262,9 @@ impl Coach {
         v
     }
 
-    pub fn testing(&self) -> bool { self.test.is_some() }
+    pub fn testing(&self) -> bool {
+        self.test.is_some()
+    }
 
     /// Live group pace, if read in the last 4 s.
     pub fn need_now(&self, now: f64) -> Option<f64> {
@@ -235,7 +275,9 @@ impl Coach {
     /// (a gap that keeps growing), so they only have to agree on the target.
     fn settle(&mut self, a: Option<PosAdvice>) {
         let key = |x: &Option<PosAdvice>| x.as_ref().map(|x| x.target.clone());
-        if self.pending.as_ref().is_some_and(|p| key(p) == key(&a)) { self.v.advice = a.clone(); }
+        if self.pending.as_ref().is_some_and(|p| key(p) == key(&a)) {
+            self.v.advice = a.clone();
+        }
         self.pending = Some(a);
     }
 
@@ -254,8 +296,12 @@ impl Coach {
 
     /// One screen reading. `x` is your position (m), `w` your W′ balance (J).
     pub fn update(&mut self, p: &Plan, x: f64, w: Option<f64>, rd: &Reading, now: f64) {
-        if self.test.is_some() { return; } // live data doesn't override a test
-        if rd.place.is_some() { self.v.place = rd.place; }
+        if self.test.is_some() {
+            return;
+        } // live data doesn't override a test
+        if rd.place.is_some() {
+            self.v.place = rd.place;
+        }
         let zi = zone_index(p, x);
         if rd.gaps.is_empty() || zi.is_none() {
             // One missed OCR pass shouldn't blank the group position: hold it briefly.
@@ -275,48 +321,115 @@ impl Coach {
         let mut behind: Vec<i32> = rd.gaps.iter().copied().filter(|&g| g >= 0).collect();
         behind.sort();
         let (mut a, mut last) = (0usize, 0);
-        for &g in &ahead { if g - last <= G { a += 1; last = g; } else { break; } }
+        for &g in &ahead {
+            if g - last <= G {
+                a += 1;
+                last = g;
+            } else {
+                break;
+            }
+        }
         let more = a == ahead.len() && ahead.len() >= 3; // the group may go on above the visible list
-        let pos_txt = if more { format!("≥{}", a + 1) } else { (a + 1).to_string() };
+        let pos_txt = if more {
+            format!("≥{}", a + 1)
+        } else {
+            (a + 1).to_string()
+        };
         let behind_in = behind.iter().filter(|&&g| g <= G).count();
         let front = a == 0 && behind_in > 0; // first in the group: in the wind
         let gap = if a == 0 { ahead.first().copied().unwrap_or(0) } else { 0 }; // to the group ahead
-        // Bridge only to a group bigger than your own: from the front of a group to a rider or two up the
-        // road is a breakaway, not your group. Riders at 0.0 W/kg ahead are stopped, not a group.
-        let chain = |gs: &[i32], from: i32| { let (mut n, mut last) = (0usize, from); for &g in gs { if g - last <= G { n += 1; last = g; } else { break; } } n };
+                                                                                // Bridge only to a group bigger than your own: from the front of a group to a rider or two up the
+                                                                                // road is a breakaway, not your group. Riders at 0.0 W/kg ahead are stopped, not a group.
+        let chain = |gs: &[i32], from: i32| {
+            let (mut n, mut last) = (0usize, from);
+            for &g in gs {
+                if g - last <= G {
+                    n += 1;
+                    last = g;
+                } else {
+                    break;
+                }
+            }
+            n
+        };
         let own = 1 + chain(&behind, 0);
         let mut moving = ahead.clone();
         for r in rd.rows.iter().filter(|r| r.wkg == Some(0.0)) {
-            if let Some(i) = r.gap.and_then(|g| moving.iter().position(|&m| m == -g)) { moving.remove(i); }
+            if let Some(i) = r.gap.and_then(|g| moving.iter().position(|&m| m == -g)) {
+                moving.remove(i);
+            }
         }
-        let cluster = moving.first().map(|&f| { let n = chain(&moving[1..], f); (f, if n == 0 { f } else { moving[n] }, 1 + n) });
+        let cluster = moving.first().map(|&f| {
+            let n = chain(&moving[1..], f);
+            (f, if n == 0 { f } else { moving[n] }, 1 + n)
+        });
         // ...and only to a group you were dropped from: someone in it rode with you in the last minute.
-        let dropped_from = cluster.is_some_and(|(lo, hi, _)| rd.rows.iter().any(|r| {
-            r.gap.is_some_and(|g| -g >= lo && -g <= hi) && self.near.get(&r.name).is_some_and(|&t| now - t <= DROPPED_S)
-        }));
+        let dropped_from = cluster.is_some_and(|(lo, hi, _)| {
+            rd.rows.iter().any(|r| {
+                r.gap.is_some_and(|g| -g >= lo && -g <= hi)
+                    && self.near.get(&r.name).is_some_and(|&t| now - t <= DROPPED_S)
+            })
+        });
         let bridgeable = cluster.is_some_and(|(_, _, n)| n > own) && dropped_from;
-        for r in rd.rows.iter().filter(|r| r.name != "?" && r.gap.is_some_and(|g| g.abs() <= G)) {
+        for r in rd
+            .rows
+            .iter()
+            .filter(|r| r.name != "?" && r.gap.is_some_and(|g| g.abs() <= G))
+        {
             self.near.insert(r.name.clone(), now);
         }
         self.near.retain(|_, &mut t| now - t <= DROPPED_S);
         let final_run = p.tactics.get(zi + 1).and_then(|t| t.kind.as_deref()) == Some("sprint");
-        (self.v.group_pos, self.v.group_unit) = if gap > G { (format!("{gap} m"), "to group".into()) } else { (pos_txt.clone(), "in group".into()) };
+        (self.v.group_pos, self.v.group_unit) = if gap > G {
+            (format!("{gap} m"), "to group".into())
+        } else {
+            (pos_txt.clone(), "in group".into())
+        };
         self.v.gap = (gap > G).then_some(gap as f64);
 
         let advice = match kind(p, Some(zi)) {
-            "sprint" if a > 3 => adv("2–3", format!("Too far back for the sprint (now {pos_txt}). Move up wheel by wheel.")),
-            "pos" if gap > G => adv("3", format!("Catch the group: it’s {gap} m ahead. Close it now, before the key point.")),
-            "pos" if a >= 3 => adv(if final_run { "2–4" } else { "3" }, format!("Move up (now {pos_txt}), but stay on someone’s wheel.")),
-            "pos" if front && final_run => adv("2–3", "Not first into the finish: let one or two pass and take a wheel.".into()),
-            "weak" | "hard" if front => adv("3–5", "Don’t pull the group on the climb: drift back and let others set the pace.".into()),
-            "weak" | "hard" if gap > 60 => adv("own pace", format!("Gap {gap} m: don’t chase, ride steady and catch them after the top.")),
+            "sprint" if a > 3 => adv(
+                "2–3",
+                format!("Too far back for the sprint (now {pos_txt}). Move up wheel by wheel."),
+            ),
+            "pos" if gap > G => adv(
+                "3",
+                format!("Catch the group: it’s {gap} m ahead. Close it now, before the key point."),
+            ),
+            "pos" if a >= 3 => adv(
+                if final_run { "2–4" } else { "3" },
+                format!("Move up (now {pos_txt}), but stay on someone’s wheel."),
+            ),
+            "pos" if front && final_run => adv(
+                "2–3",
+                "Not first into the finish: let one or two pass and take a wheel.".into(),
+            ),
+            "weak" | "hard" if front => adv(
+                "3–5",
+                "Don’t pull the group on the climb: drift back and let others set the pace.".into(),
+            ),
+            "weak" | "hard" if gap > 60 => adv(
+                "own pace",
+                format!("Gap {gap} m: don’t chase, ride steady and catch them after the top."),
+            ),
             "sprint" | "pos" | "weak" | "hard" => None,
-            _ if front => adv("3–5", "You’re in the wind: let someone pass and hide in the wheel.".into()),
-            _ if gap > BRIDGE_MAX => adv("own group", format!("The group is {gap} m ahead: too far to close alone. Ride steady with the riders around you.")),
+            _ if front => adv(
+                "3–5",
+                "You’re in the wind: let someone pass and hide in the wheel.".into(),
+            ),
+            _ if gap > BRIDGE_MAX => adv(
+                "own group",
+                format!("The group is {gap} m ahead: too far to close alone. Ride steady with the riders around you."),
+            ),
             // A bridge given up, or a group up the road that you weren't dropped from: not worth a chase.
-            _ if gap > G && (self.gave_up.is_some() || (gap as f64 >= BRIDGE_MIN && !bridgeable)) =>
-                adv("own group", format!("The group is {gap} m ahead: ride steady with the riders around you.")),
-            _ if gap > G => adv("into group", format!("You’re {gap} m behind: close the gap now while it’s cheap.")),
+            _ if gap > G && (self.gave_up.is_some() || (gap as f64 >= BRIDGE_MIN && !bridgeable)) => adv(
+                "own group",
+                format!("The group is {gap} m ahead: ride steady with the riders around you."),
+            ),
+            _ if gap > G => adv(
+                "into group",
+                format!("You’re {gap} m behind: close the gap now while it’s cheap."),
+            ),
             _ => None,
         };
         self.settle(advice);
@@ -325,21 +438,46 @@ impl Coach {
 
     /// Live pace, rival attacks and the mode (port of `updateLive`, plus Bridge).
     #[allow(clippy::too_many_arguments)]
-    fn live(&mut self, p: &Plan, x: f64, w: Option<f64>, rd: &Reading, now: f64, front: bool, dropped: i32, bridgeable: bool) {
+    fn live(
+        &mut self,
+        p: &Plan,
+        x: f64,
+        w: Option<f64>,
+        rd: &Reading,
+        now: f64,
+        front: bool,
+        dropped: i32,
+        bridgeable: bool,
+    ) {
         let (mass, cp) = (p.mass.unwrap_or(70.0), p.cp.unwrap_or(250.0));
-        if let Some(c) = rd.cadence { self.v.cadence = Some(c); }
+        if let Some(c) = rd.cadence {
+            self.v.cadence = Some(c);
+        }
         // Group pace: average W/kg of riders in your group (or of the group ahead when dropped).
-        let refs: Vec<f64> = rd.rows.iter().filter(|r| match (r.gap, r.wkg) {
-            (Some(g), Some(_)) => if dropped > 0 { g < 0 && -g <= dropped + G } else { g.abs() <= G },
-            _ => false,
-        }).filter_map(|r| r.wkg).collect();
+        let refs: Vec<f64> = rd
+            .rows
+            .iter()
+            .filter(|r| match (r.gap, r.wkg) {
+                (Some(g), Some(_)) => {
+                    if dropped > 0 {
+                        g < 0 && -g <= dropped + G
+                    } else {
+                        g.abs() <= G
+                    }
+                }
+                _ => false,
+            })
+            .filter_map(|r| r.wkg)
+            .collect();
         let mut group_w = None; // the group's own power for your mass, W (no draft factor)
         if !refs.is_empty() {
             let avg = refs.iter().sum::<f64>() / refs.len() as f64;
             self.baseline = Some(self.baseline.map_or(avg, |b| b * 0.96 + avg * 0.04));
             group_w = Some(avg * mass);
             let mut need = avg * mass * if front { 1.0 } else { 0.88 };
-            if dropped > G { need *= 1.12; } // to catch up
+            if dropped > G {
+                need *= 1.12;
+            } // to catch up
             self.live_need = Some(self.live_need.map_or(need, |l| l * 0.4 + need * 0.6));
             self.live_at = now;
         }
@@ -350,19 +488,34 @@ impl Coach {
         // the others' W/kg. Rates come from each rider's last few seconds, so a misread or a missed reading
         // doesn't make or break one.
         let base = self.baseline.unwrap_or(3.0);
-        struct Move { name: String, ahead: f64, rate: f64, near: bool, wkg: Option<f64> }
+        struct Move {
+            name: String,
+            ahead: f64,
+            rate: f64,
+            near: bool,
+            wkg: Option<f64>,
+        }
         let mut moves = Vec::new();
         for r in rd.rows.iter().filter(|r| r.name != "?") {
             let Some(g) = r.gap else { continue };
             let ahead = -g as f64;
             let t = self.track.entry(r.name.clone()).or_default();
-            if !t.push(now, ahead) { continue; }
+            if !t.push(now, ahead) {
+                continue;
+            }
             if let Some(rate) = t.rate(now) {
                 let near = t.near_at.is_some_and(|n| now - n <= ATTACK_FROM_S);
-                moves.push(Move { name: r.name.clone(), ahead, rate, near, wkg: r.wkg });
+                moves.push(Move {
+                    name: r.name.clone(),
+                    ahead,
+                    rate,
+                    near,
+                    wkg: r.wkg,
+                });
             }
         }
-        self.track.retain(|_, t| t.pts.back().is_some_and(|p| now - p.0 <= ATTACK_FROM_S));
+        self.track
+            .retain(|_, t| t.pts.back().is_some_and(|p| now - p.0 <= ATTACK_FROM_S));
         let mut pulling = HashMap::new();
         for m in &moves {
             let in_group = |o: &&Move| o.name != m.name && o.ahead.abs() <= G as f64;
@@ -371,15 +524,34 @@ impl Coach {
             // Nobody around you to compare with (riders just come onto the board): can't tell their attack
             // from you easing off, so no call.
             let known = !drift.is_empty();
-            let drift = if known { (drift[(drift.len() - 1) / 2] + drift[drift.len() / 2]) / 2.0 } else { 0.0 };
+            let drift = if known {
+                (drift[(drift.len() - 1) / 2] + drift[drift.len() / 2]) / 2.0
+            } else {
+                0.0
+            };
             let rel = m.rate - drift;
             // The riders around you: median W/kg of the others on the leaderboard (one surging neighbour
             // doesn't move it; 0.0 is a stopped rider).
-            let mut wk: Vec<f64> = rd.rows.iter().filter(|r| r.name != m.name).filter_map(|r| r.wkg.filter(|&w| w > 0.0)).collect();
+            let mut wk: Vec<f64> = rd
+                .rows
+                .iter()
+                .filter(|r| r.name != m.name)
+                .filter_map(|r| r.wkg.filter(|&w| w > 0.0))
+                .collect();
             wk.sort_by(f64::total_cmp);
-            let pace = if wk.len() < 3 { base } else { (wk[(wk.len() - 1) / 2] + wk[wk.len() / 2]) / 2.0 };
-            if known && m.near && m.ahead > 0.0 && m.ahead < 60.0 && rel >= ATTACK_RATE && m.rate <= RATE_MAX
-                && m.wkg.is_some_and(|w| w >= (pace * 1.4).max(pace + 1.2)) {
+            let pace = if wk.len() < 3 {
+                base
+            } else {
+                (wk[(wk.len() - 1) / 2] + wk[wk.len() / 2]) / 2.0
+            };
+            if known
+                && m.near
+                && m.ahead > 0.0
+                && m.ahead < 60.0
+                && rel >= ATTACK_RATE
+                && m.rate <= RATE_MAX
+                && m.wkg.is_some_and(|w| w >= (pace * 1.4).max(pace + 1.2))
+            {
                 let n = self.pulling.get(&m.name).copied().unwrap_or(0) + 1;
                 pulling.insert(m.name.clone(), n);
                 if n >= ATTACK_READINGS {
@@ -420,7 +592,13 @@ impl Coach {
                         self.bridge = None;
                         self.gap_n = 0;
                         self.gave_up = Some(g);
-                        self.force_advice(adv("own group", format!("The group is {} m ahead: ride steady with the riders around you.", g as i32)));
+                        self.force_advice(adv(
+                            "own group",
+                            format!(
+                                "The group is {} m ahead: ride steady with the riders around you.",
+                                g as i32
+                            ),
+                        ));
                     } else if now - t0 >= BRIDGE_T {
                         self.bridge = Some((now, g, g)); // closing well: another window
                     } else {
@@ -460,13 +638,23 @@ impl Coach {
             let d = ((p.total - x) / SPRINT_V).max(5.0);
             let t = realistic(p, w, d);
             let text = if d > 40.0 {
-                format!("Too early to sprint: {} to go. Hold {t} W in the wheel; go at {} m.", fmt_dist(p.total - x), round(p.sprint_d.unwrap_or(15.0) * SPRINT_V / 10.0) * 10.0)
+                format!(
+                    "Too early to sprint: {} to go. Hold {t} W in the wheel; go at {} m.",
+                    fmt_dist(p.total - x),
+                    round(p.sprint_d.unwrap_or(15.0) * SPRINT_V / 10.0) * 10.0
+                )
             } else {
-                format!("{} to go. {t} W is your max for {} s, allowing for fatigue. Cadence 100+.", fmt_dist(p.total - x), round(d))
+                format!(
+                    "{} to go. {t} W is your max for {} s, allowing for fatigue. Cadence 100+.",
+                    fmt_dist(p.total - x),
+                    round(d)
+                )
             };
             self.set_mode(Mode::Sprint, Some(t), format!("target · {} s", round(d)), text);
         } else if k == "attack" && self.mine_done != zi {
-            if self.last_mode != Mode::Mine { self.mode_start = now; }
+            if self.last_mode != Mode::Mine {
+                self.mode_start = now;
+            }
             let d = zi.and_then(|z| p.tactics[z].dur).unwrap_or(20.0);
             let left = d - (now - self.mode_start);
             if left > 0.0 {
@@ -476,21 +664,33 @@ impl Coach {
             } else {
                 self.mine_done = zi;
                 self.set_mode(Mode::None, None, String::new(), String::new());
-                self.msg = Some(format!("Attack done: if they let you go, hold {cp} W; if they caught you, hide in the wheel."));
+                self.msg = Some(format!(
+                    "Attack done: if they let you go, hold {cp} W; if they caught you, hide in the wheel."
+                ));
             }
         } else if let Some((t0, _, g)) = self.bridge {
             // The window counts down; the effort is sized for what's left of it (at least 10 s).
             let left = (BRIDGE_T - (now - t0)).max(0.0);
             let d = left.max(10.0);
             let v = p.speed.get(i).copied().unwrap_or(10.0).max(1.0);
-            let pace = group_w.or(self.need_now(now)).unwrap_or_else(|| p.need.get(i).copied().unwrap_or(cp));
+            let pace = group_w
+                .or(self.need_now(now))
+                .unwrap_or_else(|| p.need.get(i).copied().unwrap_or(cp));
             let need = (pace * (1.0 + g / (v * d)).powi(3)).max(cp * 1.05);
             let cap = realistic(p, w, d);
             self.cant_close |= need > cap * 0.95; // a bridge right at your limit isn't one to start
             if !self.cant_close {
                 let t = round5(need);
-                self.set_mode(Mode::Bridge, Some(t), format!("target · {} s", left.ceil()),
-                    format!("Bridge to the group: {} ahead. {t} W for ~{} s, then sit in the wheel.", fmt_dist(g), left.ceil()));
+                self.set_mode(
+                    Mode::Bridge,
+                    Some(t),
+                    format!("target · {} s", left.ceil()),
+                    format!(
+                        "Bridge to the group: {} ahead. {t} W for ~{} s, then sit in the wheel.",
+                        fmt_dist(g),
+                        left.ceil()
+                    ),
+                );
             } else {
                 // Not closable with the W′ you have: nothing to chase, so no full-screen mode, just advice to
                 // hold a pace you can keep.
@@ -500,17 +700,31 @@ impl Coach {
                     format!("Can’t close {} in {} s with the W′ you have: hold {keep} W, catch them on a descent or sit in the next group.", fmt_dist(g), d.ceil())));
             }
         } else if self.attack_until > now {
-            if self.last_mode != Mode::Attack { self.mode_start = now; }
+            if self.last_mode != Mode::Attack {
+                self.mode_start = now;
+            }
             let left = (20.0 - (now - self.mode_start)).max(5.0);
             let cap = realistic(p, w, left);
             let follow = (self.attacker.1 * mass * 0.85).max(cp * 1.05);
             let name = self.attacker.0.clone();
             if k == "weak" || k == "hard" {
                 let t = p.need.get(i).copied().unwrap_or(cp).min(realistic(p, w, 120.0));
-                self.set_mode(Mode::Attack, Some(t), "target · steady".into(), format!("{name} attacks on the climb: don’t answer, ride steady."));
+                self.set_mode(
+                    Mode::Attack,
+                    Some(t),
+                    "target · steady".into(),
+                    format!("{name} attacks on the climb: don’t answer, ride steady."),
+                );
             } else if follow <= cap {
-                self.set_mode(Mode::Attack, Some(round5(follow)), format!("target · {} s", left.floor()),
-                    format!("{name} attacks ({:.1} W/kg). Get on the wheel, don’t pass; recover after.", self.attacker.1));
+                self.set_mode(
+                    Mode::Attack,
+                    Some(round5(follow)),
+                    format!("target · {} s", left.floor()),
+                    format!(
+                        "{name} attacks ({:.1} W/kg). Get on the wheel, don’t pass; recover after.",
+                        self.attacker.1
+                    ),
+                );
             } else {
                 let keep = round5(self.live_need.unwrap_or(cp).min(realistic(p, w, 60.0)));
                 self.set_mode(Mode::Attack, Some(keep), "target · don’t answer".into(),
@@ -524,7 +738,12 @@ impl Coach {
 
     /// Start a test (or stop it with `None`): fake modes and advice, no race needed.
     pub fn start_test(&mut self, m: Option<TestMode>, now: f64) {
-        *self = Coach { test: m, mode_start: now, attacker: ("TestRider".into(), 6.5), ..Coach::default() };
+        *self = Coach {
+            test: m,
+            mode_start: now,
+            attacker: ("TestRider".into(), 6.5),
+            ..Coach::default()
+        };
         if m == Some(TestMode::Position) {
             self.v.advice = adv("3", "TEST. Move up (now ≥5), but stay on someone’s wheel.".into());
             self.v.group_pos = "≥5".into();
@@ -537,22 +756,48 @@ impl Coach {
     pub fn test_tick(&mut self, p: &Plan, w: Option<f64>, now: f64) {
         let Some(m) = self.test else { return };
         let mut el = now - self.mode_start;
-        if el > 24.0 { self.mode_start = now; el = 0.0; }
+        if el > 24.0 {
+            self.mode_start = now;
+            el = 0.0;
+        }
         let (cp, mass) = (p.cp.unwrap_or(250.0), p.mass.unwrap_or(70.0));
         let left = (20.0 - el).max(1.0);
         let (mode, target, unit, text) = match m {
-            TestMode::Sprint => (Mode::Sprint, realistic(p, w, left.max(5.0)), format!("target · {} s", left.ceil()),
-                format!("TEST. {} m to the finish. Target: your max for the seconds left. Cadence 100+.", round(left * SPRINT_V))),
-            TestMode::Mine => (Mode::Mine, realistic(p, w, left), format!("target · {} s left", left.ceil()),
-                "TEST. Your attack: from the wheel, hard, don’t look back.".into()),
-            TestMode::Attack => (Mode::Attack, round5(realistic(p, w, left).min((6.5 * mass * 0.85).max(cp * 1.05))), format!("target · {} s", left.ceil()),
-                "TEST. TestRider attacks (6.5 W/kg). Get on the wheel, don’t pass.".into()),
+            TestMode::Sprint => (
+                Mode::Sprint,
+                realistic(p, w, left.max(5.0)),
+                format!("target · {} s", left.ceil()),
+                format!(
+                    "TEST. {} m to the finish. Target: your max for the seconds left. Cadence 100+.",
+                    round(left * SPRINT_V)
+                ),
+            ),
+            TestMode::Mine => (
+                Mode::Mine,
+                realistic(p, w, left),
+                format!("target · {} s left", left.ceil()),
+                "TEST. Your attack: from the wheel, hard, don’t look back.".into(),
+            ),
+            TestMode::Attack => (
+                Mode::Attack,
+                round5(realistic(p, w, left).min((6.5 * mass * 0.85).max(cp * 1.05))),
+                format!("target · {} s", left.ceil()),
+                "TEST. TestRider attacks (6.5 W/kg). Get on the wheel, don’t pass.".into(),
+            ),
             TestMode::Bridge => {
                 let g = (60.0 - el * 2.5).max(16.0);
                 self.v.gap = Some(round(g));
                 self.v.closing = Some(2.5);
-                (Mode::Bridge, realistic(p, w, BRIDGE_T), format!("target · {} s", BRIDGE_T),
-                    format!("TEST. Bridge to the group: {} ahead. Hold it for ~{} s, then sit in the wheel.", fmt_dist(g), BRIDGE_T))
+                (
+                    Mode::Bridge,
+                    realistic(p, w, BRIDGE_T),
+                    format!("target · {} s", BRIDGE_T),
+                    format!(
+                        "TEST. Bridge to the group: {} ahead. Hold it for ~{} s, then sit in the wheel.",
+                        fmt_dist(g),
+                        BRIDGE_T
+                    ),
+                )
             }
             TestMode::Position => return,
         };
@@ -569,42 +814,117 @@ mod tests {
     use crate::screen::Row;
 
     fn zone(x0: f64, x1: f64, kind: &str, dur: Option<f64>) -> Tactic {
-        Tactic { x0, x1, label: kind.into(), txt: String::new(), color: "#fff".into(), kind: Some(kind.into()), dur, p: None }
+        Tactic {
+            x0,
+            x1,
+            label: kind.into(),
+            txt: String::new(),
+            color: "#fff".into(),
+            kind: Some(kind.into()),
+            dur,
+            p: None,
+        }
     }
 
     /// 10 km, 10 m/s, 200 W planned; CP 250, W′ 15 kJ, 70 kg; a flat passport at 1000→300 W.
     fn plan(tactics: Vec<Tactic>) -> Plan {
         let n = 200;
         Plan {
-            name: "t".into(), total: 10000.0, step: 50.0, alt: vec![0.0; n + 1], grade: vec![0.0; n], need: vec![200.0; n],
-            speed: vec![10.0; n], wbal: vec![1.0; n], tactics, climbs: vec![], mass: Some(70.0), cp: Some(250.0),
-            sprint_p: None, sprint_d: Some(15.0), p30: None, p60: None, wp: Some(15000.0),
-            mmp: Some([("5", 1000.0), ("30", 600.0), ("60", 450.0), ("300", 300.0)].into_iter().map(|(k, v)| (k.into(), v)).collect()),
+            name: "t".into(),
+            total: 10000.0,
+            step: 50.0,
+            alt: vec![0.0; n + 1],
+            grade: vec![0.0; n],
+            need: vec![200.0; n],
+            speed: vec![10.0; n],
+            wbal: vec![1.0; n],
+            tactics,
+            climbs: vec![],
+            mass: Some(70.0),
+            cp: Some(250.0),
+            sprint_p: None,
+            sprint_d: Some(15.0),
+            p30: None,
+            p60: None,
+            wp: Some(15000.0),
+            mmp: Some(
+                [("5", 1000.0), ("30", 600.0), ("60", 450.0), ("300", 300.0)]
+                    .into_iter()
+                    .map(|(k, v)| (k.into(), v))
+                    .collect(),
+            ),
         }
     }
 
-    fn wheel() -> Plan { plan(vec![zone(0.0, 10000.0, "wheel", None)]) }
+    fn wheel() -> Plan {
+        plan(vec![zone(0.0, 10000.0, "wheel", None)])
+    }
 
-    fn row(name: &str, wkg: f64, gap: i32) -> Row { Row { name: name.into(), wkg: Some(wkg), gap: Some(gap), y: 0.0, x: 0.0 } }
+    fn row(name: &str, wkg: f64, gap: i32) -> Row {
+        Row {
+            name: name.into(),
+            wkg: Some(wkg),
+            gap: Some(gap),
+            y: 0.0,
+            x: 0.0,
+        }
+    }
 
     fn reading(rows: Vec<Row>) -> Reading {
-        Reading { gaps: rows.iter().filter_map(|r| r.gap).collect(), rows, ..Reading::default() }
+        Reading {
+            gaps: rows.iter().filter_map(|r| r.gap).collect(),
+            rows,
+            ..Reading::default()
+        }
     }
 
     /// You ride with "a" and "b" (a bridge needs a group you were dropped from).
     fn rode_with_them(c: &mut Coach, p: &Plan, now: f64) {
-        c.update(p, 1000.0, None, &reading(vec![row("a", 3.0, -3), row("b", 3.0, -6)]), now);
+        c.update(
+            p,
+            1000.0,
+            None,
+            &reading(vec![row("a", 3.0, -3), row("b", 3.0, -6)]),
+            now,
+        );
     }
 
     #[test]
     fn counts_your_place_in_the_group_like_the_screenshots() {
         let p = wheel();
         let mut c = Coach::default();
-        c.update(&p, 1000.0, None, &Reading { gaps: vec![-4, -3, -2, -1, 0, 0, 1], ..Reading::default() }, 0.0);
+        c.update(
+            &p,
+            1000.0,
+            None,
+            &Reading {
+                gaps: vec![-4, -3, -2, -1, 0, 0, 1],
+                ..Reading::default()
+            },
+            0.0,
+        );
         assert_eq!((c.v.group_pos.as_str(), c.v.group_unit.as_str()), ("≥5", "in group"));
-        c.update(&p, 1000.0, None, &Reading { gaps: vec![-4, -2, -1, 0, 1, 2, 2], ..Reading::default() }, 0.5);
+        c.update(
+            &p,
+            1000.0,
+            None,
+            &Reading {
+                gaps: vec![-4, -2, -1, 0, 1, 2, 2],
+                ..Reading::default()
+            },
+            0.5,
+        );
         assert_eq!(c.v.group_pos, "≥4");
-        c.update(&p, 1000.0, None, &Reading { gaps: vec![-3, -40, 2], ..Reading::default() }, 1.0);
+        c.update(
+            &p,
+            1000.0,
+            None,
+            &Reading {
+                gaps: vec![-3, -40, 2],
+                ..Reading::default()
+            },
+            1.0,
+        );
         assert_eq!(c.v.group_pos, "2", "the rider 40 m up is another group");
     }
 
@@ -612,33 +932,75 @@ mod tests {
     fn group_position_holds_through_a_missed_reading_then_clears() {
         let p = wheel();
         let mut c = Coach::default();
-        c.update(&p, 1000.0, None, &Reading { gaps: vec![-3, 2], ..Reading::default() }, 10.0);
+        c.update(
+            &p,
+            1000.0,
+            None,
+            &Reading {
+                gaps: vec![-3, 2],
+                ..Reading::default()
+            },
+            10.0,
+        );
         assert_eq!((c.v.group_pos.as_str(), c.v.group_unit.as_str()), ("2", "in group"));
         c.update(&p, 1000.0, None, &Reading::default(), 12.0);
-        assert_eq!((c.v.group_pos.as_str(), c.v.group_unit.as_str()), ("2", "in group"), "held for a moment");
+        assert_eq!(
+            (c.v.group_pos.as_str(), c.v.group_unit.as_str()),
+            ("2", "in group"),
+            "held for a moment"
+        );
         c.update(&p, 1000.0, None, &Reading::default(), 13.5);
-        assert_eq!((c.v.group_pos.as_str(), c.v.group_unit.as_str()), ("", ""), "no stale \"in group\" label");
+        assert_eq!(
+            (c.v.group_pos.as_str(), c.v.group_unit.as_str()),
+            ("", ""),
+            "no stale \"in group\" label"
+        );
     }
 
     #[test]
     fn advice_shows_on_the_second_identical_reading() {
         let p = wheel();
         let mut c = Coach::default();
-        let front = Reading { gaps: vec![3, 5, 8], ..Reading::default() };
+        let front = Reading {
+            gaps: vec![3, 5, 8],
+            ..Reading::default()
+        };
         c.update(&p, 1000.0, None, &front, 0.0);
         assert_eq!(c.v.advice, None);
         c.update(&p, 1000.0, None, &front, 0.5);
-        assert_eq!(c.v.advice.as_ref().map(|a| a.target.as_str()), Some("3–5"), "on the front in a wheel zone: hide");
+        assert_eq!(
+            c.v.advice.as_ref().map(|a| a.target.as_str()),
+            Some("3–5"),
+            "on the front in a wheel zone: hide"
+        );
     }
 
     #[test]
     fn live_need_follows_the_group() {
         let p = wheel();
         let mut c = Coach::default();
-        c.update(&p, 1000.0, None, &reading(vec![row("a", 3.0, -2), row("b", 3.0, 4)]), 0.0);
-        assert!((c.v.need_now.unwrap() - 3.0 * 70.0 * 0.88).abs() < 1e-9, "in the wheel: 88% of the group's power");
-        c.update(&p, 1000.0, None, &reading(vec![row("a", 4.0, -2), row("b", 4.0, 4)]), 0.5);
-        assert!((c.v.need_now.unwrap() - (184.8 * 0.4 + 246.4 * 0.6)).abs() < 1e-9, "smoothed 0.4/0.6");
+        c.update(
+            &p,
+            1000.0,
+            None,
+            &reading(vec![row("a", 3.0, -2), row("b", 3.0, 4)]),
+            0.0,
+        );
+        assert!(
+            (c.v.need_now.unwrap() - 3.0 * 70.0 * 0.88).abs() < 1e-9,
+            "in the wheel: 88% of the group's power"
+        );
+        c.update(
+            &p,
+            1000.0,
+            None,
+            &reading(vec![row("a", 4.0, -2), row("b", 4.0, 4)]),
+            0.5,
+        );
+        assert!(
+            (c.v.need_now.unwrap() - (184.8 * 0.4 + 246.4 * 0.6)).abs() < 1e-9,
+            "smoothed 0.4/0.6"
+        );
         assert_eq!(c.need_now(10.0), None, "stale after 4 s");
     }
 
@@ -646,7 +1008,13 @@ mod tests {
     fn rival_goes(c: &mut Coach, p: &Plan, from: usize, to: usize) {
         for i in from..=to {
             let wkg = if i == 0 { 3.0 } else { 6.0 };
-            c.update(p, 1000.0, None, &reading(vec![row("Rival", wkg, -2 - 4 * i as i32), row("b", 3.0, 3)]), i as f64);
+            c.update(
+                p,
+                1000.0,
+                None,
+                &reading(vec![row("Rival", wkg, -2 - 4 * i as i32), row("b", 3.0, 3)]),
+                i as f64,
+            );
         }
     }
 
@@ -661,10 +1029,22 @@ mod tests {
         assert!(c.v.text.contains("Rival"));
         // They stop pulling away: the attack ends 4 s after their rate drops.
         for t in 4..=8 {
-            c.update(&p, 1000.0, None, &reading(vec![row("Rival", 3.0, -14), row("b", 3.0, 3)]), t as f64);
+            c.update(
+                &p,
+                1000.0,
+                None,
+                &reading(vec![row("Rival", 3.0, -14), row("b", 3.0, 3)]),
+                t as f64,
+            );
         }
         assert_eq!(c.v.mode, Mode::Attack);
-        c.update(&p, 1000.0, None, &reading(vec![row("Rival", 3.0, -14), row("b", 3.0, 3)]), 12.5);
+        c.update(
+            &p,
+            1000.0,
+            None,
+            &reading(vec![row("Rival", 3.0, -14), row("b", 3.0, 3)]),
+            12.5,
+        );
         assert_eq!(c.v.mode, Mode::None);
     }
 
@@ -675,7 +1055,12 @@ mod tests {
         let p = wheel();
         let mut c = Coach::default();
         for i in 0..6 {
-            let mut rows = vec![row("Filiposis", 6.7, -2 - 2 * i), row("w1", 3.3, 40), row("w2", 3.4, 45), row("w3", 3.2, 50)];
+            let mut rows = vec![
+                row("Filiposis", 6.7, -2 - 2 * i),
+                row("w1", 3.3, 40),
+                row("w2", 3.4, 45),
+                row("w3", 3.2, 50),
+            ];
             rows.push(row(&format!("new{i}"), 3.4, 2)); // a different rider beside you each time
             c.update(&p, 1000.0, None, &reading(rows), i as f64);
             assert_eq!(c.v.mode, Mode::None, "{i}");
@@ -691,11 +1076,26 @@ mod tests {
         let mut c = Coach::default();
         let at = |c: &mut Coach, t: f64, fl: Option<i32>| {
             let d = (t - 338.0) as i32; // the group gains 1 m/s on you
-            let mut rows = vec![row("Tirman", 3.4, -d / 2), row("Adela", 3.6, 14 - d), row("Filip", 3.5, 20 - d)];
-            if let Some(g) = fl { rows.push(row("flatrider", 5.2, g)); }
+            let mut rows = vec![
+                row("Tirman", 3.4, -d / 2),
+                row("Adela", 3.6, 14 - d),
+                row("Filip", 3.5, 20 - d),
+            ];
+            if let Some(g) = fl {
+                rows.push(row("flatrider", 5.2, g));
+            }
             c.update(&p, 1000.0, None, &reading(rows), t);
         };
-        for (t, g) in [(338.0, 26), (339.0, 22), (340.0, 18), (341.0, 15), (342.0, 11), (343.0, 8), (346.0, -2), (351.0, -20)] {
+        for (t, g) in [
+            (338.0, 26),
+            (339.0, 22),
+            (340.0, 18),
+            (341.0, 15),
+            (342.0, 11),
+            (343.0, 8),
+            (346.0, -2),
+            (351.0, -20),
+        ] {
             at(&mut c, t, Some(g));
             assert_eq!(c.v.mode, Mode::None, "{t}");
         }
@@ -731,7 +1131,10 @@ mod tests {
 
     #[test]
     fn sprint_in_the_sprint_zone() {
-        let p = plan(vec![zone(0.0, 9700.0, "wheel", None), zone(9700.0, 10000.0, "sprint", None)]);
+        let p = plan(vec![
+            zone(0.0, 9700.0, "wheel", None),
+            zone(9700.0, 10000.0, "sprint", None),
+        ]);
         let mut c = Coach::default();
         c.update(&p, 9800.0, None, &Reading::default(), 0.0);
         assert_eq!(c.v.mode, Mode::Sprint);
@@ -742,7 +1145,11 @@ mod tests {
 
     #[test]
     fn my_attack_counts_down_then_is_done() {
-        let p = plan(vec![zone(0.0, 5000.0, "wheel", None), zone(5000.0, 5300.0, "attack", Some(20.0)), zone(5300.0, 10000.0, "wheel", None)]);
+        let p = plan(vec![
+            zone(0.0, 5000.0, "wheel", None),
+            zone(5000.0, 5300.0, "attack", Some(20.0)),
+            zone(5300.0, 10000.0, "wheel", None),
+        ]);
         let mut c = Coach::default();
         c.update(&p, 5050.0, None, &Reading::default(), 0.0);
         assert_eq!((c.v.mode, c.v.unit.as_str()), (Mode::Mine, "target · 20 s left"));
@@ -780,7 +1187,14 @@ mod tests {
         // ...for the rest of this bridge, even if W′ looks enough again a second later (no flicker).
         c.update(&p, 1000.0, None, &dropped(30), 11.0);
         assert_eq!(c.v.mode, Mode::None);
-        assert!(c.v.advice.as_ref().unwrap().text.starts_with("Can’t close 30 m in 15 s"), "the window counts down");
+        assert!(
+            c.v.advice
+                .as_ref()
+                .unwrap()
+                .text
+                .starts_with("Can’t close 30 m in 15 s"),
+            "the window counts down"
+        );
         // One "in group" reading may be a flicker; the second one ends it.
         c.update(&p, 1000.0, None, &reading(vec![row("a", 3.0, -3)]), 11.5);
         assert!(c.msg.is_none());
@@ -795,12 +1209,23 @@ mod tests {
         let p = wheel();
         let mut c = Coach::default();
         for (i, g) in [26, 27, 28, 29, 30].into_iter().enumerate() {
-            let rd = reading(vec![row("up", 4.1, -g), row("idle", 0.0, -g - 7), row("r1", 3.9, 2), row("r2", 5.3, 3),
-                row("r3", 2.8, 4), row("r4", 0.2, 7), row("r5", 1.8, 8)]);
+            let rd = reading(vec![
+                row("up", 4.1, -g),
+                row("idle", 0.0, -g - 7),
+                row("r1", 3.9, 2),
+                row("r2", 5.3, 3),
+                row("r3", 2.8, 4),
+                row("r4", 0.2, 7),
+                row("r5", 1.8, 8),
+            ]);
             c.update(&p, 1000.0, None, &rd, i as f64);
         }
         assert_eq!(c.v.mode, Mode::None);
-        assert_eq!(c.v.advice.as_ref().map(|a| a.target.as_str()), Some("3–5"), "in the wind: let someone pass");
+        assert_eq!(
+            c.v.advice.as_ref().map(|a| a.target.as_str()),
+            Some("3–5"),
+            "in the wind: let someone pass"
+        );
     }
 
     #[test]
@@ -841,8 +1266,12 @@ mod tests {
         rode_with_them(&mut c, &p, -1.0);
         for i in 0..40 {
             c.update(&p, 1000.0, None, &dropped(30), i as f64);
-            if i == 2 { assert_eq!(c.v.mode, Mode::Bridge); }
-            if i == 12 { assert_eq!(c.v.unit, "target · 15 s", "the window counts down"); }
+            if i == 2 {
+                assert_eq!(c.v.mode, Mode::Bridge);
+            }
+            if i == 12 {
+                assert_eq!(c.v.unit, "target · 15 s", "the window counts down");
+            }
         }
         assert_eq!(c.v.mode, Mode::None);
     }
@@ -852,8 +1281,18 @@ mod tests {
         // 5:39 in the race: Sille63 rode steadily ~30 m ahead at 4.1 W/kg; one misread gap must not make an attack.
         let p = wheel();
         let mut c = Coach::default();
-        let rd = |s: i32, sw: f64| reading(vec![row("Sille63", sw, s), row("x", 4.0, -2), row("y", 4.5, 1), row("z", 4.2, 14)]);
-        for (i, (s, sw)) in [(-29, 4.1), (-3, 4.1), (-29, 6.5), (-30, 6.5), (-34, 6.5), (-38, 6.5)].into_iter().enumerate() {
+        let rd = |s: i32, sw: f64| {
+            reading(vec![
+                row("Sille63", sw, s),
+                row("x", 4.0, -2),
+                row("y", 4.5, 1),
+                row("z", 4.2, 14),
+            ])
+        };
+        for (i, (s, sw)) in [(-29, 4.1), (-3, 4.1), (-29, 6.5), (-30, 6.5), (-34, 6.5), (-38, 6.5)]
+            .into_iter()
+            .enumerate()
+        {
             c.update(&p, 1000.0, None, &rd(s, sw), i as f64);
             assert_eq!(c.v.mode, Mode::None, "reading {i}");
         }
@@ -865,14 +1304,31 @@ mod tests {
         // Pulling away at 4.1 W/kg while the others ride 4.0: no attack.
         let mut c = Coach::default();
         for (i, g) in [-2, -5, -8, -11].into_iter().enumerate() {
-            c.update(&p, 1000.0, None, &reading(vec![row("r", 4.1, g), row("a", 4.0, -1), row("b", 4.0, 2)]), i as f64);
+            c.update(
+                &p,
+                1000.0,
+                None,
+                &reading(vec![row("r", 4.1, g), row("a", 4.0, -1), row("b", 4.0, 2)]),
+                i as f64,
+            );
             assert_eq!(c.v.mode, Mode::None);
         }
         // You ease off: everyone drifts ahead 3 m/s, the strong one too. No attack.
         let mut c = Coach::default();
         for i in 0..4 {
             let d = 3 * i;
-            c.update(&p, 1000.0, None, &reading(vec![row("r", 6.0, -2 - d), row("a", 3.0, -1 - d), row("b", 3.0, 2 - d), row("c", 3.0, 5 - d)]), i as f64);
+            c.update(
+                &p,
+                1000.0,
+                None,
+                &reading(vec![
+                    row("r", 6.0, -2 - d),
+                    row("a", 3.0, -1 - d),
+                    row("b", 3.0, 2 - d),
+                    row("c", 3.0, 5 - d),
+                ]),
+                i as f64,
+            );
             assert_eq!(c.v.mode, Mode::None);
         }
     }
@@ -887,18 +1343,36 @@ mod tests {
             c.update(&p, 1000.0, None, &ahead(30 + i), i as f64);
             assert_eq!(c.v.mode, Mode::None);
         }
-        assert_eq!(c.v.advice.as_ref().map(|a| a.target.as_str()), Some("own group"), "no \"close the gap\" either");
+        assert_eq!(
+            c.v.advice.as_ref().map(|a| a.target.as_str()),
+            Some("own group"),
+            "no \"close the gap\" either"
+        );
         // Rode with them more than a minute ago: still not your group.
         let mut c = Coach::default();
-        c.update(&p, 1000.0, None, &reading(vec![row("x", 3.0, -3), row("y", 3.0, -5), row("z", 3.0, -7)]), 0.0);
+        c.update(
+            &p,
+            1000.0,
+            None,
+            &reading(vec![row("x", 3.0, -3), row("y", 3.0, -5), row("z", 3.0, -7)]),
+            0.0,
+        );
         for i in 0..6 {
             c.update(&p, 1000.0, None, &ahead(30 + i), 70.0 + i as f64);
             assert_eq!(c.v.mode, Mode::None);
         }
         // Dropped half a minute ago: bridge.
         let mut c = Coach::default();
-        c.update(&p, 1000.0, None, &reading(vec![row("x", 3.0, -3), row("y", 3.0, -5), row("z", 3.0, -7)]), 0.0);
-        for i in 0..3 { c.update(&p, 1000.0, None, &ahead(30 + i), 30.0 + i as f64); }
+        c.update(
+            &p,
+            1000.0,
+            None,
+            &reading(vec![row("x", 3.0, -3), row("y", 3.0, -5), row("z", 3.0, -7)]),
+            0.0,
+        );
+        for i in 0..3 {
+            c.update(&p, 1000.0, None, &ahead(30 + i), 30.0 + i as f64);
+        }
         assert_eq!(c.v.mode, Mode::Bridge);
     }
 

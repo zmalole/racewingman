@@ -15,22 +15,37 @@
   let armTimer: ReturnType<typeof setTimeout> | undefined;
 
   /** Durations shown per ride, s. */
-  const COLS: [number, string][] = [[5, '5 s'], [60, '1 min'], [300, '5 min'], [1200, '20 min']];
+  const COLS: [number, string][] = [
+    [5, '5 s'],
+    [60, '1 min'],
+    [300, '5 min'],
+    [1200, '20 min'],
+  ];
 
   onMount(() => {
-    let stop: (() => void) | undefined, gone = false;
-    profileGet().then((v) => (p = v)).catch((x) => (err = String(x)));
+    let stop: (() => void) | undefined,
+      gone = false;
+    profileGet()
+      .then((v) => (p = v))
+      .catch((x) => (err = String(x)));
     onProfile((v) => (p = v)).then((un) => (gone ? un() : (stop = un)));
-    return () => { gone = true; stop?.(); clearTimeout(armTimer); };
+    return () => {
+      gone = true;
+      stop?.();
+      clearTimeout(armTimer);
+    };
   });
 
   const bytes = async (f: File) => Array.from(new Uint8Array(await f.arrayBuffer()));
   const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
   async function onAdd(e: Event) {
-    const inp = e.currentTarget as HTMLInputElement, files = [...(inp.files ?? [])];
+    const inp = e.currentTarget as HTMLInputElement,
+      files = [...(inp.files ?? [])];
     if (!files.length) return;
-    busy = true; note = ''; err = '';
+    busy = true;
+    note = '';
+    err = '';
     try {
       const r = await profileAdd(await Promise.all(files.map(async (f) => [f.name, await bytes(f)] as [string, number[]])));
       p = r.view;
@@ -89,7 +104,9 @@
       </div>
     {/if}
   </div>
-  <label class="fbtn pri" aria-busy={busy}>{busy ? 'Reading…' : 'Add rides: FIT'}<input type="file" accept=".fit" multiple disabled={busy} onchange={onAdd} /></label>
+  <label class="fbtn pri" aria-busy={busy}>
+    {busy ? 'Reading…' : 'Add rides: FIT'}<input type="file" accept=".fit" multiple disabled={busy} onchange={onAdd} />
+  </label>
   <div class="msg">
     {#if note}<div role="status">{note}</div>{/if}
     {#if err}<div class="err" role="alert">{err}</div>{/if}
@@ -99,19 +116,27 @@
 {#if p}
   {#if !p.rides.length}
     <section class="band">
-      <p class="mut">No rides yet. Add FIT files of your rides with power (races, hard workouts, ramp tests): the planner
-        builds your power curve, CP and W′ from the best efforts across all of them. Add new rides any time; the old ones stay.</p>
+      <p class="mut">
+        No rides yet. Add FIT files of your rides with power (races, hard workouts, ramp tests): the planner builds your power curve, CP and
+        W′ from the best efforts across all of them. Add new rides any time; the old ones stay.
+      </p>
     </section>
   {:else}
     {#if p.cp}
       <PowerCurve mmp={p.mmp} cp={Math.round(p.cp.cp)} wp={p.cp.wp / 1000} explain={false} />
     {:else}
-      <section class="band"><p class="mut">Too little data at 2–20 min to fit CP and W′: add a ride with hard efforts of that length.</p></section>
+      <section class="band">
+        <p class="mut">Too little data at 2–20 min to fit CP and W′: add a ride with hard efforts of that length.</p>
+      </section>
     {/if}
     <section class="band">
       {#snippet clearAll()}
-        <button class="rm" class:armed onclick={removeAll}
-          aria-label={armed ? `Confirm removing all ${plural(p?.rides.length ?? 0, 'ride')}` : 'Remove all rides'}>
+        <button
+          class="rm"
+          class:armed
+          onclick={removeAll}
+          aria-label={armed ? `Confirm removing all ${plural(p?.rides.length ?? 0, 'ride')}` : 'Remove all rides'}
+        >
           {armed ? 'Confirm remove all' : 'Remove all'}
         </button>
       {/snippet}
@@ -124,9 +149,11 @@
       <div class="scroll">
         <table class="stack">
           <thead>
-            <tr><th>Date</th><th>File</th><th class="n">Length</th>
+            <tr>
+              <th>Date</th><th>File</th><th class="n">Length</th>
               {#each COLS as [, l]}<th class="n">{l}</th>{/each}
-              <th class="n">Weight</th><th>{@render clearAll()}</th></tr>
+              <th class="n">Weight</th><th>{@render clearAll()}</th>
+            </tr>
           </thead>
           <tbody>
             {#each p.rides as r (r.id)}
@@ -149,23 +176,102 @@
 {/if}
 
 <style>
-  .top { display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: end; justify-content: space-between; padding-bottom: 8px; }
-  .top h1 { font-size: clamp(34px, 5vw, 48px); }
-  .src { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; color: var(--mut); margin-top: 6px; }
-  .src b { color: var(--ink); font-weight: 600; }
-  .fbtn { position: relative; display: inline-flex; align-items: center; min-height: 44px; padding: 8px 16px; border-radius: 10px; border: 1.5px solid var(--ink); cursor: pointer; font-weight: 600; background: var(--ink); color: var(--bg); }
-  .fbtn input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-  .fbtn:focus-within { outline: 3px solid var(--b); outline-offset: 2px; }
-  .fbtn[aria-busy='true'] { opacity: 0.6; cursor: progress; }
-  .msg { flex-basis: 100%; font-size: 14px; }
-  .msg:empty { display: none; }
-  .name { overflow-wrap: anywhere; }
-  .best { font-weight: 700; }
-  .rm { min-height: 36px; padding: 4px 12px; border-radius: 8px; border: 1.5px solid var(--line); background: var(--bg); cursor: pointer; }
-  .narrow { display: none; }
-  @media (max-width: 600px) { .narrow { display: inline; } }
-  .rm { white-space: nowrap; }
-  .head { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
-  .rm:hover, .rm.armed { border-color: var(--r); color: var(--r); }
-  .rm:focus-visible { outline: 3px solid var(--b); outline-offset: 1px; }
+  .top {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px 32px;
+    align-items: end;
+    justify-content: space-between;
+    padding-bottom: 8px;
+  }
+  .top h1 {
+    font-size: clamp(34px, 5vw, 48px);
+  }
+  .src {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    font-size: 14px;
+    color: var(--mut);
+    margin-top: 6px;
+  }
+  .src b {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .fbtn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 8px 16px;
+    border-radius: 10px;
+    border: 1.5px solid var(--ink);
+    cursor: pointer;
+    font-weight: 600;
+    background: var(--ink);
+    color: var(--bg);
+  }
+  .fbtn input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+  }
+  .fbtn:focus-within {
+    outline: 3px solid var(--b);
+    outline-offset: 2px;
+  }
+  .fbtn[aria-busy='true'] {
+    opacity: 0.6;
+    cursor: progress;
+  }
+  .msg {
+    flex-basis: 100%;
+    font-size: 14px;
+  }
+  .msg:empty {
+    display: none;
+  }
+  .name {
+    overflow-wrap: anywhere;
+  }
+  .best {
+    font-weight: 700;
+  }
+  .rm {
+    min-height: 36px;
+    padding: 4px 12px;
+    border-radius: 8px;
+    border: 1.5px solid var(--line);
+    background: var(--bg);
+    cursor: pointer;
+  }
+  .narrow {
+    display: none;
+  }
+  @media (max-width: 600px) {
+    .narrow {
+      display: inline;
+    }
+  }
+  .rm {
+    white-space: nowrap;
+  }
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .rm:hover,
+  .rm.armed {
+    border-color: var(--r);
+    color: var(--r);
+  }
+  .rm:focus-visible {
+    outline: 3px solid var(--b);
+    outline-offset: 1px;
+  }
 </style>

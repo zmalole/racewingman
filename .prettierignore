@@ -1,0 +1,10 @@
+fixtures/
+crates/
+src-tauri/
+docs/
+dist/
+target/
+node_modules/
+*.md
+*.json
+package-lock.json

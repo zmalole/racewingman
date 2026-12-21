@@ -11,9 +11,13 @@
 
 <header class="band top">
   <div>
-    <h1>Race plan{#if out}{' · '}{fmtKm(out.route.total)} km, +{Math.round(out.route.gain)} m{/if}</h1>
+    <h1>
+      Race plan{#if out}{' · '}{fmtKm(out.route.total)} km, +{Math.round(out.route.gain)} m{/if}
+    </h1>
     <div class="src">
-      <span>Route: <b>{st.routeSrc || 'none selected'}</b></span><span>Profile: <b>{rides ? `${rides} ${rides === 1 ? 'ride' : 'rides'}` : 'no rides yet'}</b></span>
+      <span>Route: <b>{st.routeSrc || 'none selected'}</b></span><span>
+        Profile: <b>{rides ? `${rides} ${rides === 1 ? 'ride' : 'rides'}` : 'no rides yet'}</b>
+      </span>
     </div>
   </div>
   <div class="files">
@@ -25,13 +29,58 @@
 </header>
 
 <style>
-  .top { display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: end; justify-content: space-between; padding-bottom: 8px; }
-  .top h1 { font-size: clamp(34px, 5vw, 52px); }
-  .files { display: flex; flex-wrap: wrap; gap: 10px; }
-  .fbtn { font: inherit; color: inherit; position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 16px; border-radius: 10px; border: 1.5px solid var(--ink); cursor: pointer; font-weight: 600; background: var(--bg); }
-  .fbtn.pri { background: var(--ink); color: var(--bg); }
-  .fbtn:focus-visible { outline: 3px solid var(--b); outline-offset: 2px; }
-  .src { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; color: var(--mut); margin-top: 6px; }
-  .src b { color: var(--ink); font-weight: 600; }
-  .err:empty { display: none; }
+  .top {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px 32px;
+    align-items: end;
+    justify-content: space-between;
+    padding-bottom: 8px;
+  }
+  .top h1 {
+    font-size: clamp(34px, 5vw, 52px);
+  }
+  .files {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .fbtn {
+    font: inherit;
+    color: inherit;
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 8px 16px;
+    border-radius: 10px;
+    border: 1.5px solid var(--ink);
+    cursor: pointer;
+    font-weight: 600;
+    background: var(--bg);
+  }
+  .fbtn.pri {
+    background: var(--ink);
+    color: var(--bg);
+  }
+  .fbtn:focus-visible {
+    outline: 3px solid var(--b);
+    outline-offset: 2px;
+  }
+  .src {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    font-size: 14px;
+    color: var(--mut);
+    margin-top: 6px;
+  }
+  .src b {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .err:empty {
+    display: none;
+  }
 </style>

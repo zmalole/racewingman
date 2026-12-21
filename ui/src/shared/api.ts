@@ -1,11 +1,21 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-import type { Plan, PlannerInputs, PlannerOutput, AddResult, ProfileView, RaceCmd, RoutesAddResult, RoutesView, SelectedRoute, RaceView } from './types';
+import type {
+  Plan,
+  PlannerInputs,
+  PlannerOutput,
+  AddResult,
+  ProfileView,
+  RaceCmd,
+  RoutesAddResult,
+  RoutesView,
+  SelectedRoute,
+  RaceView,
+} from './types';
 
 export const getPlan = () => invoke<Plan | null>('get_plan');
 export const setPlan = (plan: Plan) => invoke<void>('set_plan', { plan });
-export const onPlanChanged = (f: (p: Plan) => void): Promise<UnlistenFn> =>
-  listen<Plan>('plan:changed', (e) => f(e.payload));
+export const onPlanChanged = (f: (p: Plan) => void): Promise<UnlistenFn> => listen<Plan>('plan:changed', (e) => f(e.payload));
 
 export const defaultInputs = () => invoke<PlannerInputs>('default_inputs');
 export const simulate = (inputs: PlannerInputs) => invoke<PlannerOutput>('simulate', { inputs });
@@ -14,8 +24,7 @@ export const profileGet = () => invoke<ProfileView>('profile_get');
 export const profileAdd = (files: [string, number[]][]) => invoke<AddResult>('profile_add', { files });
 export const profileRemove = (id: string) => invoke<ProfileView>('profile_remove', { id });
 export const profileClear = () => invoke<ProfileView>('profile_clear');
-export const onProfile = (f: (p: ProfileView) => void): Promise<UnlistenFn> =>
-  listen<ProfileView>('profile:changed', (e) => f(e.payload));
+export const onProfile = (f: (p: ProfileView) => void): Promise<UnlistenFn> => listen<ProfileView>('profile:changed', (e) => f(e.payload));
 export const openProfile = () => invoke<void>('open_profile');
 
 export const routesGet = () => invoke<RoutesView>('routes_get');

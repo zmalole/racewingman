@@ -3,7 +3,11 @@
 /// `Math.round`: halves round toward +∞.
 pub fn round(x: f64) -> f64 {
     let f = x.floor();
-    if x - f >= 0.5 { f + 1.0 } else { f }
+    if x - f >= 0.5 {
+        f + 1.0
+    } else {
+        f
+    }
 }
 
 /// `Math.round(x / 5) * 5`
@@ -29,7 +33,12 @@ pub fn to_fixed(x: f64, digits: usize) -> String {
                 break;
             }
             i -= 1;
-            if digs[i] == 9 { digs[i] = 0 } else { digs[i] += 1; break; }
+            if digs[i] == 9 {
+                digs[i] = 0
+            } else {
+                digs[i] += 1;
+                break;
+            }
         }
     }
     let n_int = digs.len() - digits;
@@ -39,7 +48,11 @@ pub fn to_fixed(x: f64, digits: usize) -> String {
         s.extend(digs[n_int..].iter().map(|d| (d + b'0') as char));
     }
     let is_zero = digs.iter().all(|&d| d == 0);
-    if neg && !is_zero { format!("-{s}") } else { s }
+    if neg && !is_zero {
+        format!("-{s}")
+    } else {
+        s
+    }
 }
 
 /// `+x.toFixed(n)`
@@ -66,12 +79,20 @@ pub fn dec1(x: f64) -> String {
 pub fn fmt_t(s: f64) -> String {
     let s = round(s) as i64;
     let (h, m, x) = (s / 3600, s % 3600 / 60, s % 60);
-    if h > 0 { format!("{h}:{m:02}:{x:02}") } else { format!("{m}:{x:02}") }
+    if h > 0 {
+        format!("{h}:{m:02}:{x:02}")
+    } else {
+        format!("{m}:{x:02}")
+    }
 }
 
 /// Planner `fmtD`
 pub fn fmt_d(s: f64) -> String {
-    if s < 90.0 { format!("{} s", round(s)) } else { fmt_t(s) }
+    if s < 90.0 {
+        format!("{} s", round(s))
+    } else {
+        fmt_t(s)
+    }
 }
 
 #[cfg(test)]

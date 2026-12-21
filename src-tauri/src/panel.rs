@@ -17,8 +17,12 @@ use objc2::{sel, ClassType};
 use objc2_app_kit::{NSPanel, NSStatusWindowLevel, NSWindow, NSWindowCollectionBehavior, NSWindowStyleMask};
 use std::ffi::CString;
 
-extern "C-unwind" fn yes(_this: &AnyObject, _cmd: Sel) -> Bool { Bool::YES }
-extern "C-unwind" fn no(_this: &AnyObject, _cmd: Sel) -> Bool { Bool::NO }
+extern "C-unwind" fn yes(_this: &AnyObject, _cmd: Sel) -> Bool {
+    Bool::YES
+}
+extern "C-unwind" fn no(_this: &AnyObject, _cmd: Sel) -> Bool {
+    Bool::NO
+}
 
 /// An NSPanel subclass whose instances are exactly `size` bytes, or `None` if that's impossible.
 fn panel_class(size: usize) -> Option<&'static AnyClass> {
@@ -30,7 +34,9 @@ fn panel_class(size: usize) -> Option<&'static AnyClass> {
     // Instance sizes are multiples of 8, so pad with 8-byte ivars.
     let pad = size.checked_sub(base.instance_size()).filter(|p| p % 8 == 0)?;
     let mut b = ClassBuilder::new(&name, base)?;
-    for i in 0..pad / 8 { b.add_ivar::<u64>(&CString::new(format!("_pad{i}")).ok()?); }
+    for i in 0..pad / 8 {
+        b.add_ivar::<u64>(&CString::new(format!("_pad{i}")).ok()?);
+    }
     // SAFETY: signatures match `- (BOOL)canBecomeKeyWindow` / `- (BOOL)canBecomeMainWindow`.
     unsafe {
         // Non-activating panels refuse key status by default; we need it for text input.
@@ -47,7 +53,9 @@ fn panel_class(size: usize) -> Option<&'static AnyClass> {
 /// `ns_window` must be a live `NSWindow` from `WebviewWindow::ns_window()`.
 pub unsafe fn make_overlay_panel(ns_window: *mut std::ffi::c_void) {
     let obj = ns_window as *mut AnyObject;
-    if obj.is_null() { return; }
+    if obj.is_null() {
+        return;
+    }
     let obj = unsafe { &*obj };
     let size = obj.class().instance_size();
     let swapped = match panel_class(size) {
@@ -61,7 +69,9 @@ pub unsafe fn make_overlay_panel(ns_window: *mut std::ffi::c_void) {
             false
         }
     };
-    let Some(win) = (unsafe { Retained::retain(obj as *const AnyObject as *mut NSWindow) }) else { return };
+    let Some(win) = (unsafe { Retained::retain(obj as *const AnyObject as *mut NSWindow) }) else {
+        return;
+    };
     if swapped {
         // SAFETY: the object is now an instance of our NSPanel subclass.
         let panel = unsafe { &*(Retained::as_ptr(&win) as *const NSPanel) };
@@ -91,7 +101,11 @@ mod tests {
             assert_eq!(c.instance_size(), size);
             assert!(c.superclass() == Some(NSPanel::class()));
             assert!(c.responds_to(sel!(canBecomeKeyWindow)));
-            assert_eq!(panel_class(size).map(|c| c as *const _), Some(c as *const _), "built once, then reused");
+            assert_eq!(
+                panel_class(size).map(|c| c as *const _),
+                Some(c as *const _),
+                "built once, then reused"
+            );
         }
         assert!(panel_class(100).is_none(), "smaller than NSPanel: no swap");
         assert!(panel_class(541).is_none(), "not 8-byte aligned: no swap");

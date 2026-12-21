@@ -26,6 +26,16 @@
 
 <style>
   /* Swatch + label on one line; the column sizes to its longest label and "What to do" takes the rest. */
-  .mode { white-space: nowrap; }
-  .tag { display: inline-block; width: 12px; height: 12px; border-radius: 3px; background: var(--c); margin-right: 8px; vertical-align: -1px; }
+  .mode {
+    white-space: nowrap;
+  }
+  .tag {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    background: var(--c);
+    margin-right: 8px;
+    vertical-align: -1px;
+  }
 </style>

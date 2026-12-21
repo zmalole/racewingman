@@ -30,7 +30,10 @@ pub fn capture(apps: &[&'static dyn ScreenApp], save: Option<&str>) -> Result<Fr
     #[cfg(target_os = "macos")]
     return macos::capture(apps, save);
     #[cfg(not(target_os = "macos"))]
-    { let _ = (apps, save); Err(CaptureError::Unsupported) }
+    {
+        let _ = (apps, save);
+        Err(CaptureError::Unsupported)
+    }
 }
 
 /// OCR a PNG screenshot (debugging aid: `cargo run -p race-capture --example ocr_png -- shot.png 18500 [--fast]`).

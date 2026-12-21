@@ -1,8 +1,8 @@
 //! Planner settings defaults, plus the reference route and passport from the planner artifact.
 //! The app starts from [`blank`]; [`inputs`] is the fixed case for golden tests and examples.
 
-use crate::power::Mmp;
 use crate::planner::PlannerInputs;
+use crate::power::Mmp;
 
 pub const ROUTE_SRC: &str = "Sample road stage (hilly, 50 m steps)";
 const ROUTE_ALT_JSON: &str = include_str!("../data/sample-route.json");
@@ -20,7 +20,12 @@ pub fn passport() -> Mmp {
 
 /// Planner `DEF` + reference route/passport; CP/W′ get fitted from the passport.
 pub fn inputs() -> PlannerInputs {
-    PlannerInputs { mmp: passport(), route_src: ROUTE_SRC.into(), route_alt: route_alt(), ..blank() }
+    PlannerInputs {
+        mmp: passport(),
+        route_src: ROUTE_SRC.into(),
+        route_alt: route_alt(),
+        ..blank()
+    }
 }
 
 /// Planner `DEF` with no route and no power curve: the user loads both.

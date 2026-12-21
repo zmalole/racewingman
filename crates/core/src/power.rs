@@ -7,35 +7,52 @@ use std::collections::BTreeMap;
 /// Best mean power by duration in seconds.
 pub type Mmp = BTreeMap<u32, f64>;
 
-pub const DUR: [u32; 23] = [1, 2, 3, 5, 8, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 300, 420, 600, 900, 1200, 1800, 2700, 3600];
+pub const DUR: [u32; 23] = [
+    1, 2, 3, 5, 8, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 300, 420, 600, 900, 1200, 1800, 2700, 3600,
+];
 
 /// 1 Hz power series from records (gaps = 0 W), from the earliest to the latest timestamp (records may
 /// be out of order, e.g. after a clock reset). Empty if longer than 12 h.
 pub fn power_series(recs: &[TrackPoint]) -> Vec<f64> {
-    let ts: Vec<(f64, Option<f64>)> = recs.iter().filter_map(|x| Some((x.t.filter(|t| t.is_finite())?, x.p))).collect();
-    if ts.len() < 2 { return vec![]; }
+    let ts: Vec<(f64, Option<f64>)> = recs
+        .iter()
+        .filter_map(|x| Some((x.t.filter(|t| t.is_finite())?, x.p)))
+        .collect();
+    if ts.len() < 2 {
+        return vec![];
+    }
     let t0 = ts.iter().map(|x| x.0).fold(f64::INFINITY, f64::min);
     let t1 = ts.iter().map(|x| x.0).fold(f64::NEG_INFINITY, f64::max);
     let n = (t1 - t0 + 1.0) as usize;
-    if n > 6 * 3600 * 2 { return vec![]; }
+    if n > 6 * 3600 * 2 {
+        return vec![];
+    }
     let mut s = vec![0.0; n];
     for (t, p) in ts {
-        if let Some(p) = p { s[(t - t0) as usize] = p; }
+        if let Some(p) = p {
+            s[(t - t0) as usize] = p;
+        }
     }
     s
 }
 
 pub fn mmp(s: &[f64]) -> Mmp {
     let mut cs = vec![0.0; s.len() + 1];
-    for i in 0..s.len() { cs[i + 1] = cs[i] + s[i]; }
+    for i in 0..s.len() {
+        cs[i + 1] = cs[i] + s[i];
+    }
     let mut o = Mmp::new();
     for d in DUR {
         let d = d as usize;
-        if d > s.len() { break; }
+        if d > s.len() {
+            break;
+        }
         let mut b: f64 = 0.0;
         for i in 0..=(s.len() - d) {
             let x = cs[i + d] - cs[i];
-            if x > b { b = x; }
+            if x > b {
+                b = x;
+            }
         }
         o.insert(d as u32, b / d as f64);
     }
@@ -64,7 +81,9 @@ pub fn merge_mmp(list: &[&Mmp]) -> Mmp {
 pub fn mmp_at(env: &Mmp, d: f64) -> Option<f64> {
     let ks: Vec<(f64, f64)> = env.iter().map(|(&k, &v)| (k as f64, v)).collect();
     let &(k0, v0) = ks.first()?;
-    if d <= k0 { return Some(v0); }
+    if d <= k0 {
+        return Some(v0);
+    }
     for w in ks.windows(2) {
         let ((a, va), (b, vb)) = (w[0], w[1]);
         if d <= b {
@@ -90,8 +109,14 @@ pub struct CpFit {
 
 /// Linear work–time fit on 2–20 min points.
 pub fn fit_cp(env: &Mmp) -> Option<CpFit> {
-    let t: Vec<f64> = env.keys().filter(|&&d| (120..=1200).contains(&d)).map(|&d| d as f64).collect();
-    if t.len() < 3 { return None; }
+    let t: Vec<f64> = env
+        .keys()
+        .filter(|&&d| (120..=1200).contains(&d))
+        .map(|&d| d as f64)
+        .collect();
+    if t.len() < 3 {
+        return None;
+    }
     let w: Vec<f64> = t.iter().map(|&d| d * env[&(d as u32)]).collect();
     let n = t.len() as f64;
     let tm = t.iter().sum::<f64>() / n;
@@ -102,14 +127,23 @@ pub fn fit_cp(env: &Mmp) -> Option<CpFit> {
         sxx += (t[i] - tm).powi(2);
     }
     let cp = sxy / sxx;
-    Some(CpFit { cp, wp: (wm - cp * tm).max(5000.0) })
+    Some(CpFit {
+        cp,
+        wp: (wm - cp * tm).max(5000.0),
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn rec(t: f64, p: f64) -> TrackPoint { TrackPoint { t: Some(t), p: Some(p), ..Default::default() } }
+    fn rec(t: f64, p: f64) -> TrackPoint {
+        TrackPoint {
+            t: Some(t),
+            p: Some(p),
+            ..Default::default()
+        }
+    }
 
     #[test]
     fn series_in_order() {
@@ -120,7 +154,12 @@ mod tests {
     #[test]
     fn series_out_of_order_does_not_panic() {
         // Last record earlier than one in the middle, and one before the first (a timestamp reset).
-        let s = power_series(&[rec(100.0, 200.0), rec(105.0, 250.0), rec(98.0, 180.0), rec(102.0, 220.0)]);
+        let s = power_series(&[
+            rec(100.0, 200.0),
+            rec(105.0, 250.0),
+            rec(98.0, 180.0),
+            rec(102.0, 220.0),
+        ]);
         assert_eq!(s.len(), 8);
         assert_eq!((s[0], s[2], s[4], s[7]), (180.0, 200.0, 220.0, 250.0));
     }

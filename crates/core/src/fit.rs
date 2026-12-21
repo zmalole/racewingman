@@ -32,7 +32,13 @@ pub struct Fit {
 }
 
 #[derive(Clone, Copy, PartialEq)]
-enum Kind { U, S, F, D, Str }
+enum Kind {
+    U,
+    S,
+    F,
+    D,
+    Str,
+}
 
 fn base_type(bt: u8) -> Option<(usize, Kind)> {
     use Kind::*;
@@ -50,9 +56,16 @@ fn base_type(bt: u8) -> Option<(usize, Kind)> {
     })
 }
 
-struct Def { le: bool, global: u16, fields: Vec<(u8, usize, u8)>, dev_size: usize }
+struct Def {
+    le: bool,
+    global: u16,
+    fields: Vec<(u8, usize, u8)>,
+    dev_size: usize,
+}
 
-fn bad() -> Error { Error::Parse("Corrupt FIT file".into()) }
+fn bad() -> Error {
+    Error::Parse("Corrupt FIT file".into())
+}
 
 pub fn parse_fit(buf: &[u8]) -> Result<Fit> {
     if buf.len() < 14 || &buf[8..12] != b".FIT" {
@@ -83,7 +96,11 @@ pub fn parse_fit(buf: &[u8]) -> Result<Fit> {
             if h & 0x40 != 0 {
                 let hd = get(p, 5)?;
                 let le = hd[1] == 0;
-                let g = if le { u16::from_le_bytes([hd[2], hd[3]]) } else { u16::from_be_bytes([hd[2], hd[3]]) };
+                let g = if le {
+                    u16::from_le_bytes([hd[2], hd[3]])
+                } else {
+                    u16::from_be_bytes([hd[2], hd[3]])
+                };
                 let n = hd[4] as usize;
                 p += 5;
                 let mut fields = Vec::with_capacity(n);
@@ -101,7 +118,12 @@ pub fn parse_fit(buf: &[u8]) -> Result<Fit> {
                         p += 3;
                     }
                 }
-                defs[lt] = Some(Def { le, global: g, fields, dev_size });
+                defs[lt] = Some(Def {
+                    le,
+                    global: g,
+                    fields,
+                    dev_size,
+                });
                 continue;
             }
         }
@@ -112,14 +134,50 @@ pub fn parse_fit(buf: &[u8]) -> Result<Fit> {
                 if tsz == sz && kind != Kind::Str {
                     let b = get(p, sz)?;
                     let x: f64 = match (kind, sz) {
-                        (Kind::F, _) => (if d.le { f32::from_le_bytes(b.try_into().unwrap()) } else { f32::from_be_bytes(b.try_into().unwrap()) }) as f64,
-                        (Kind::D, _) => if d.le { f64::from_le_bytes(b.try_into().unwrap()) } else { f64::from_be_bytes(b.try_into().unwrap()) },
+                        (Kind::F, _) => {
+                            (if d.le {
+                                f32::from_le_bytes(b.try_into().unwrap())
+                            } else {
+                                f32::from_be_bytes(b.try_into().unwrap())
+                            }) as f64
+                        }
+                        (Kind::D, _) => {
+                            if d.le {
+                                f64::from_le_bytes(b.try_into().unwrap())
+                            } else {
+                                f64::from_be_bytes(b.try_into().unwrap())
+                            }
+                        }
                         (Kind::S, 1) => b[0] as i8 as f64,
                         (_, 1) => b[0] as f64,
-                        (Kind::S, 2) => (if d.le { i16::from_le_bytes([b[0], b[1]]) } else { i16::from_be_bytes([b[0], b[1]]) }) as f64,
-                        (_, 2) => (if d.le { u16::from_le_bytes([b[0], b[1]]) } else { u16::from_be_bytes([b[0], b[1]]) }) as f64,
-                        (Kind::S, _) => (if d.le { i32::from_le_bytes(b.try_into().unwrap()) } else { i32::from_be_bytes(b.try_into().unwrap()) }) as f64,
-                        _ => (if d.le { u32::from_le_bytes(b.try_into().unwrap()) } else { u32::from_be_bytes(b.try_into().unwrap()) }) as f64,
+                        (Kind::S, 2) => {
+                            (if d.le {
+                                i16::from_le_bytes([b[0], b[1]])
+                            } else {
+                                i16::from_be_bytes([b[0], b[1]])
+                            }) as f64
+                        }
+                        (_, 2) => {
+                            (if d.le {
+                                u16::from_le_bytes([b[0], b[1]])
+                            } else {
+                                u16::from_be_bytes([b[0], b[1]])
+                            }) as f64
+                        }
+                        (Kind::S, _) => {
+                            (if d.le {
+                                i32::from_le_bytes(b.try_into().unwrap())
+                            } else {
+                                i32::from_be_bytes(b.try_into().unwrap())
+                            }) as f64
+                        }
+                        _ => {
+                            (if d.le {
+                                u32::from_le_bytes(b.try_into().unwrap())
+                            } else {
+                                u32::from_be_bytes(b.try_into().unwrap())
+                            }) as f64
+                        }
                     };
                     let invalid = match (sz, kind) {
                         (1, Kind::S) => x == 127.0 || x == -128.0,
@@ -141,7 +199,9 @@ pub fn parse_fit(buf: &[u8]) -> Result<Fit> {
         } else if let (true, Some(lts)) = (comp, last_ts) {
             let lts_i = lts as i64;
             let mut ts = (lts_i & !0x1f) as f64 + off;
-            if ts < lts { ts += 32.0; }
+            if ts < lts {
+                ts += 32.0;
+            }
             last_ts = Some(ts);
             v[253] = Some(ts);
         }
@@ -160,7 +220,9 @@ pub fn parse_fit(buf: &[u8]) -> Result<Fit> {
                 });
             }
             3 => {
-                if let Some(w) = v[4].filter(|&w| w != 0.0) { info.weight = Some(w / 10.0); }
+                if let Some(w) = v[4].filter(|&w| w != 0.0) {
+                    info.weight = Some(w / 10.0);
+                }
             }
             0 => info.manufacturer = v[1],
             _ => {}

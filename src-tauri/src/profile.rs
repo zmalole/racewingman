@@ -62,7 +62,12 @@ fn view(rides: &[Ride]) -> ProfileView {
     rides.sort_by(|a, b| b.start.cmp(&a.start));
     let merged = merge_mmp(&rides.iter().map(|r| &r.mmp).collect::<Vec<_>>());
     let weight = rides.iter().find_map(|r| r.weight);
-    ProfileView { cp: fit_cp(&merged), mmp: merged, weight, rides }
+    ProfileView {
+        cp: fit_cp(&merged),
+        mmp: merged,
+        weight,
+        rides,
+    }
 }
 
 fn save(app: &AppHandle, rides: &[Ride]) {
@@ -106,17 +111,32 @@ pub fn profile_add(app: AppHandle, state: State<'_, AppState>, files: Vec<(Strin
             dup.push(name);
             continue;
         }
-        let Ok(f) = fit::parse_fit(&bytes) else { failed.push(name); continue };
+        let Ok(f) = fit::parse_fit(&bytes) else {
+            failed.push(name);
+            continue;
+        };
         let s = power_series(&f.recs);
         if s.len() <= 30 || s.iter().all(|&p| p <= 0.0) {
             failed.push(name);
             continue;
         }
-        rides.push(Ride { id, name, start: f.info.start, secs: s.len() as u32, weight: f.info.weight, mmp: mmp(&s) });
+        rides.push(Ride {
+            id,
+            name,
+            start: f.info.start,
+            secs: s.len() as u32,
+            weight: f.info.weight,
+            mmp: mmp(&s),
+        });
         added += 1;
     }
     let view = if added > 0 { changed(&app, &rides) } else { view(&rides) };
-    AddResult { view, added, dup, failed }
+    AddResult {
+        view,
+        added,
+        dup,
+        failed,
+    }
 }
 
 #[tauri::command]

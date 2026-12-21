@@ -16,7 +16,8 @@
   }
   function suggest() {
     if (!out.suggestedAttacks.length) {
-      msg = 'No spots suit your profile: on the short climbs the group is as strong as you, or you lack W′. Your chance is the finish sprint.';
+      msg =
+        'No spots suit your profile: on the short climbs the group is as strong as you, or you lack W′. Your chance is the finish sprint.';
       return;
     }
     msg = '';
@@ -27,9 +28,10 @@
 <section class="band">
   <h2>My attacks</h2>
   <p class="mut small" style="max-width:70ch">
-    {msg || (st.attacks.length
-      ? 'Power is your max from the power curve for that duration, allowing for what you’ve spent by then. Attacks are included in the W′ balance and the sprint.'
-      : 'No attacks. Add one, or press “Suggest” to find short climbs where your 10–60 s power beats the group’s.')}
+    {msg ||
+      (st.attacks.length
+        ? 'Power is your max from the power curve for that duration, allowing for what you’ve spent by then. Attacks are included in the W′ balance and the sprint.'
+        : 'No attacks. Add one, or press “Suggest” to find short climbs where your 10–60 s power beats the group’s.')}
   </p>
   {#if st.attacks.length}
     <table class="stack atk">
@@ -38,7 +40,9 @@
         {#each st.attacks as a, k}
           {@const z = out.attacks[k]}
           <tr>
-            <td data-l="Km"><input type="number" step="0.1" min="0" max={out.route.total / 1000 - 0.1} bind:value={a.km} aria-label="Attack kilometre" /></td>
+            <td data-l="Km">
+              <input type="number" step="0.1" min="0" max={out.route.total / 1000 - 0.1} bind:value={a.km} aria-label="Attack kilometre" />
+            </td>
             <td data-l="Duration">
               <select bind:value={a.d} aria-label="Attack duration">
                 {#each OPTS.includes(a.d) ? OPTS : [...OPTS, a.d].sort((x, y) => x - y) as d}<option value={d}>{d} s</option>{/each}
@@ -59,7 +63,24 @@
 </section>
 
 <style>
-  .atk input, .atk select { min-height: 44px; padding: 6px 8px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--bg); width: 7em; }
-  .atk input:focus, .atk select:focus { outline: 3px solid var(--b); outline-offset: 1px; }
-  .atkbar { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+  .atk input,
+  .atk select {
+    min-height: 44px;
+    padding: 6px 8px;
+    border: 1.5px solid var(--line);
+    border-radius: 10px;
+    background: var(--bg);
+    width: 7em;
+  }
+  .atk input:focus,
+  .atk select:focus {
+    outline: 3px solid var(--b);
+    outline-offset: 1px;
+  }
+  .atkbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 12px;
+  }
 </style>

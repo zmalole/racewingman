@@ -70,11 +70,19 @@ pub struct SimClimb {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
-pub enum Risk { Low, Mid, High }
+pub enum Risk {
+    Low,
+    Mid,
+    High,
+}
 
 impl Risk {
     pub fn as_str(self) -> &'static str {
-        match self { Risk::Low => "low", Risk::Mid => "mid", Risk::High => "high" }
+        match self {
+            Risk::Low => "low",
+            Risk::Mid => "mid",
+            Risk::High => "high",
+        }
     }
 }
 
@@ -105,7 +113,12 @@ impl SimResult {
 }
 
 pub fn simulate(route: &Route, p: &SimParams) -> SimResult {
-    let o = Env { crr: p.crr, rho: 1.2, cda: 1.0, eff: 0.976 };
+    let o = Env {
+        crr: p.crr,
+        rho: 1.2,
+        cda: 1.0,
+        eff: 0.976,
+    };
     let kc = p.cda / 0.32;
     let m_user = p.mass + p.bike;
     let m_pack = 72.0 + p.bike;
@@ -116,13 +129,29 @@ pub fn simulate(route: &Route, p: &SimParams) -> SimResult {
     let mut climbs: Vec<SimClimb> = find_climbs(&route.segs)
         .into_iter()
         .map(|c| SimClimb {
-            n: 0, i0: c.i0, i1: c.i1, x: c.x, len: c.len, gain: c.gain, g: c.g,
-            pack_p: 0.0, t: 0.0, e: 0.0, p_user: 0.0, pct: None, w_before: 0.0, w_after: 0.0, cost: 0.0, risk: Risk::Low,
+            n: 0,
+            i0: c.i0,
+            i1: c.i1,
+            x: c.x,
+            len: c.len,
+            gain: c.gain,
+            g: c.g,
+            pack_p: 0.0,
+            t: 0.0,
+            e: 0.0,
+            p_user: 0.0,
+            pct: None,
+            w_before: 0.0,
+            w_after: 0.0,
+            cost: 0.0,
+            risk: Risk::Low,
         })
         .collect();
     let mut in_climb: Vec<Option<usize>> = vec![None; route.segs.len()];
     for (ci, c) in climbs.iter().enumerate() {
-        for slot in &mut in_climb[c.i0..=c.i1] { *slot = Some(ci); }
+        for slot in &mut in_climb[c.i0..=c.i1] {
+            *slot = Some(ci);
+        }
     }
     // First pass: how hard the pack climbs, from the climb duration at pack FTP.
     for c in &mut climbs {
@@ -143,28 +172,55 @@ pub fn simulate(route: &Route, p: &SimParams) -> SimResult {
         let (v, mut pu);
         if let Some(ci) = ci {
             v = speed_for(climbs[ci].pack_p, s.g, m_pack, &o, draft_pack);
-            pu = power_for(v, s.g, m_user, &o, if s.g > 0.04 { draft_user * 1.35 } else { draft_user }).max(0.0);
+            pu = power_for(
+                v,
+                s.g,
+                m_user,
+                &o,
+                if s.g > 0.04 { draft_user * 1.35 } else { draft_user },
+            )
+            .max(0.0);
         } else {
-            pu = p.pack_wkg * p.mass * if_flat * (0.9 + 0.1 * p.aggr) * (1.0 + s.g.max(0.0) * 5.0) * if s.g < -0.02 { 0.8 } else { 1.0 };
+            pu = p.pack_wkg
+                * p.mass
+                * if_flat
+                * (0.9 + 0.1 * p.aggr)
+                * (1.0 + s.g.max(0.0) * 5.0)
+                * if s.g < -0.02 { 0.8 } else { 1.0 };
             v = speed_for(pu, s.g, m_user, &o, draft_user).min(19.4);
         }
         for a in &p.attacks {
-            if s.x >= a.x0 && s.x < a.x1 { pu = pu.max(a.p); }
+            if s.x >= a.x0 && s.x < a.x1 {
+                pu = pu.max(a.p);
+            }
         }
         if let Some((d, sp)) = p.start {
-            if t < d { pu = pu.max(sp); }
+            if t < d {
+                pu = pu.max(sp);
+            }
         }
         let dt = s.len / v;
-        if pu > p.cp { w -= (pu - p.cp) * dt } else { w = p.wp - (p.wp - w) * (-(p.cp - pu) * dt / p.wp).exp() }
+        if pu > p.cp {
+            w -= (pu - p.cp) * dt
+        } else {
+            w = p.wp - (p.wp - w) * (-(p.cp - pu) * dt / p.wp).exp()
+        }
         t += dt;
-        if w < min_w { min_w = w; min_at = s.x; }
+        if w < min_w {
+            min_w = w;
+            min_at = s.x;
+        }
         trace.push(TracePoint { x: s.x, t, p: pu, v, w });
         if let Some(ci) = ci {
             let c = &mut climbs[ci];
             c.t += dt;
             c.e += pu * dt;
-            if i == c.i1 { c.w_after = w; }
-            if i == c.i0 { c.w_before = w + if pu > p.cp { (pu - p.cp) * dt } else { 0.0 }; }
+            if i == c.i1 {
+                c.w_after = w;
+            }
+            if i == c.i0 {
+                c.w_before = w + if pu > p.cp { (pu - p.cp) * dt } else { 0.0 };
+            }
         }
     }
     for c in &mut climbs {
@@ -185,8 +241,21 @@ pub fn simulate(route: &Route, p: &SimParams) -> SimResult {
         .into_iter()
         .map(|d| {
             let fresh = mmp_at(&p.mmp, d);
-            SprintOption { d, fresh, avail: fresh.unwrap_or(0.0).min(p.cp + w_end / d) }
+            SprintOption {
+                d,
+                fresh,
+                avail: fresh.unwrap_or(0.0).min(p.cp + w_end / d),
+            }
         })
         .collect();
-    SimResult { trace, climbs, time: t, min_w, min_at, w_end, sprint, if_flat }
+    SimResult {
+        trace,
+        climbs,
+        time: t,
+        min_w,
+        min_at,
+        w_end,
+        sprint,
+        if_flat,
+    }
 }

@@ -15,8 +15,14 @@ export function migrate(saved: Saved, mmp: Record<string, number>, hasRides: boo
   const legacy = 'mmpSrc' in saved || 'rides' in saved;
   delete saved.mmpSrc;
   delete saved.rides;
-  if (saved.routeSrc === OLD_BUILTIN_ROUTE) { saved.routeSrc = ''; saved.routeAlt = []; }
+  if (saved.routeSrc === OLD_BUILTIN_ROUTE) {
+    saved.routeSrc = '';
+    saved.routeAlt = [];
+  }
   saved.mmp = mmp;
-  if (legacy && !hasRides) { saved.cp = null; saved.wp = null; }
+  if (legacy && !hasRides) {
+    saved.cp = null;
+    saved.wp = null;
+  }
   return saved;
 }

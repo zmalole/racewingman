@@ -20,17 +20,30 @@ pub fn speed_for(p: f64, g: f64, m: f64, o: &Env, draft: f64) -> f64 {
     let (mut lo, mut hi) = (0.5, 30.0);
     for _ in 0..50 {
         let mid = (lo + hi) / 2.0;
-        if power_for(mid, g, m, o, draft) > p { hi = mid } else { lo = mid }
+        if power_for(mid, g, m, o, draft) > p {
+            hi = mid
+        } else {
+            lo = mid
+        }
     }
     lo
 }
 
 /// Pack pace on the flat as a share of rival FTP, by race length in minutes.
 /// ≤35 min calibrated on the 06.12 race (105%), down to ~76% at 5 h.
-const IF_TAB: [(f64, f64); 6] = [(35.0, 1.05), (60.0, 0.97), (90.0, 0.90), (120.0, 0.86), (180.0, 0.80), (300.0, 0.76)];
+const IF_TAB: [(f64, f64); 6] = [
+    (35.0, 1.05),
+    (60.0, 0.97),
+    (90.0, 0.90),
+    (120.0, 0.86),
+    (180.0, 0.80),
+    (300.0, 0.76),
+];
 
 pub fn flat_if(min: f64) -> f64 {
-    if min <= IF_TAB[0].0 { return IF_TAB[0].1; }
+    if min <= IF_TAB[0].0 {
+        return IF_TAB[0].1;
+    }
     for w in IF_TAB.windows(2) {
         let ((a, fa), (b, fb)) = (w[0], w[1]);
         if min <= b {

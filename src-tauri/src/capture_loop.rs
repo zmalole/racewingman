@@ -12,8 +12,8 @@
 use crate::live;
 use crate::state::AppState;
 use race_capture::{capture, CaptureError};
-use race_core::screen::{app_names, APPS};
 use race_core::screen::Observation;
+use race_core::screen::{app_names, APPS};
 use std::io::Write;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Manager};
@@ -36,11 +36,15 @@ fn frame_path(dir: Option<&str>, n: u64) -> Option<String> {
     dir.filter(|_| n.is_multiple_of(5)).map(|d| format!("{d}/f{s}"))
 }
 
-fn opt<T: std::fmt::Display>(v: Option<T>) -> String { v.map_or("-".into(), |v| v.to_string()) }
+fn opt<T: std::fmt::Display>(v: Option<T>) -> String {
+    v.map_or("-".into(), |v| v.to_string())
+}
 
 /// Adds one capture's power to `<dir>/power.log`, to see whether misreads come one at a time or in runs.
 fn log_power(dir: &str, read: Option<u32>, obs: &[Observation], accepted: Option<f64>, w: Option<f64>) {
-    let ms = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis());
+    let ms = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis());
     let bx = read.and_then(|pw| obs.iter().find(|o| o.text.replace(' ', "") == format!("{pw}W")));
     let line = format!(
         "{ms} {} {} {} {} {}\n",
@@ -50,13 +54,19 @@ fn log_power(dir: &str, read: Option<u32>, obs: &[Observation], accepted: Option
         opt(bx.map(|o| format!("{:.3}", o.x))),
         opt(bx.map(|o| format!("{:.3}", o.w))),
     );
-    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(format!("{dir}/power.log")) {
+    if let Ok(mut f) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(format!("{dir}/power.log"))
+    {
         let _ = f.write_all(line.as_bytes());
     }
 }
 
 pub fn start(app: AppHandle) {
-    let frames = std::env::var("RACEWINGMAN_FRAMES").ok().filter(|d| std::fs::create_dir_all(d).is_ok());
+    let frames = std::env::var("RACEWINGMAN_FRAMES")
+        .ok()
+        .filter(|d| std::fs::create_dir_all(d).is_ok());
     let mut n = 0u64;
     std::thread::spawn(move || loop {
         let started = Instant::now();
@@ -70,7 +80,10 @@ pub fn start(app: AppHandle) {
                 let res = capture(APPS, save.as_deref()).map(|f| {
                     if let Some(s) = &save {
                         let ms = started.elapsed().as_millis();
-                        let _ = std::fs::write(format!("{s}.json"), serde_json::json!({ "ms": ms, "obs": f.obs }).to_string());
+                        let _ = std::fs::write(
+                            format!("{s}.json"),
+                            serde_json::json!({ "ms": ms, "obs": f.obs }).to_string(),
+                        );
                     }
                     (f.app.name(), f.app.parse(&f.obs, total), f.obs)
                 });
@@ -78,7 +91,9 @@ pub fn start(app: AppHandle) {
                 live::with_race(&app, |race, plan| match &res {
                     Ok((name, rd, obs)) => {
                         race.ingest(plan, name, rd, now);
-                        if let Some(d) = &frames { log_power(d, rd.power, obs, race.power, race.w); }
+                        if let Some(d) = &frames {
+                            log_power(d, rd.power, obs, race.power, race.w);
+                        }
                     }
                     Err(e) => race.no_reading(why(e)),
                 });

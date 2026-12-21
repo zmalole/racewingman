@@ -57,23 +57,34 @@
         useRoute(saved, r);
       } else routeId = sel?.id ?? null;
       st = saved ?? (await defaults(p, sel));
-      stops.push(await onRouteSelected((r) => { if (st) useRoute(st, r); }));
-      stops.push(await onProfile((v) => {
-        rides = v.rides.length;
-        if (!st) return;
-        // The profile changed: refit CP/W′ from the new curve (Rust fills them if there is too little data).
-        st.mmp = v.mmp;
-        st.cp = v.cp ? Math.round(v.cp.cp) : null;
-        st.wp = v.cp ? Math.round(v.cp.wp / 500) / 2 : null;
-        if (v.weight) st.mass = v.weight;
-      }));
+      stops.push(
+        await onRouteSelected((r) => {
+          if (st) useRoute(st, r);
+        }),
+      );
+      stops.push(
+        await onProfile((v) => {
+          rides = v.rides.length;
+          if (!st) return;
+          // The profile changed: refit CP/W′ from the new curve (Rust fills them if there is too little data).
+          st.mmp = v.mmp;
+          st.cp = v.cp ? Math.round(v.cp.cp) : null;
+          st.wp = v.cp ? Math.round(v.cp.wp / 500) / 2 : null;
+          if (v.weight) st.mass = v.weight;
+        }),
+      );
       if (gone) stops.forEach((f) => f());
     })();
-    return () => { gone = true; stops.forEach((f) => f()); };
+    return () => {
+      gone = true;
+      stops.forEach((f) => f());
+    };
   });
 
   async function reset() {
-    try { localStorage.removeItem(KEY); } catch {}
+    try {
+      localStorage.removeItem(KEY);
+    } catch {}
     const [p, r] = await Promise.all([profileGet(), routeSelected()]);
     st = await defaults(p, r);
   }
@@ -103,7 +114,9 @@
     if (!snap.routeAlt.length) {
       // No route yet: nothing to plan; keep the settings.
       out = null;
-      try { localStorage.setItem(KEY, JSON.stringify(snap)); } catch {}
+      try {
+        localStorage.setItem(KEY, JSON.stringify(snap));
+      } catch {}
       return;
     }
     const h = setTimeout(async () => {
@@ -114,7 +127,9 @@
         err = '';
         if (st.cp == null) st.cp = o.cp;
         if (st.wp == null) st.wp = o.wp;
-        try { localStorage.setItem(KEY, JSON.stringify(snap)); } catch {}
+        try {
+          localStorage.setItem(KEY, JSON.stringify(snap));
+        } catch {}
         await setPlan(o.plan);
       } catch (e) {
         if (my === seq) err = String(e);
@@ -129,8 +144,10 @@
   {#if !st.routeAlt.length}
     <section class="band">
       <h2>Pick a route to plan the race</h2>
-      <p class="mut">Open “Routes” above, add a GPX of the course or a FIT of a ride on it, and pick “Plan this route”.
-        {#if !rides}Then add your rides in “Cyclist profile”, so the plan knows your power curve.{/if}</p>
+      <p class="mut">
+        Open “Routes” above, add a GPX of the course or a FIT of a ride on it, and pick “Plan this route”.
+        {#if !rides}Then add your rides in “Cyclist profile”, so the plan knows your power curve.{/if}
+      </p>
     </section>
   {/if}
   {#if out}

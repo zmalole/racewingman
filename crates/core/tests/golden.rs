@@ -5,7 +5,9 @@ use serde_json::Value;
 use std::path::PathBuf;
 
 fn fixture(name: &str) -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures").join(name)
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures")
+        .join(name)
 }
 /// Integers and floats compare equal (8100 vs 8100.0).
 fn norm(v: Value) -> Value {
@@ -29,7 +31,9 @@ impl Diff {
             Some(w) => (got - w).abs() <= tol.max(w.abs() * 1e-9),
             None => want.is_null() && got.is_nan(),
         };
-        if !ok { self.0.push(format!("{what}: got {got}, want {want}")); }
+        if !ok {
+            self.0.push(format!("{what}: got {got}, want {want}"));
+        }
     }
     fn opt(&mut self, what: &str, got: Option<f64>, want: &Value, tol: f64) {
         match got {
@@ -44,17 +48,32 @@ impl Diff {
             self.0.push(format!("{what}: len {} vs {}", got.len(), w.len()));
             return;
         }
-        let bad: Vec<usize> = (0..w.len()).filter(|&i| (got[i] - w[i].as_f64().unwrap()).abs() > tol).collect();
+        let bad: Vec<usize> = (0..w.len())
+            .filter(|&i| (got[i] - w[i].as_f64().unwrap()).abs() > tol)
+            .collect();
         if !bad.is_empty() {
             let i = bad[0];
-            self.0.push(format!("{what}: {} of {} differ, first [{i}] got {} want {}", bad.len(), w.len(), got[i], w[i]));
+            self.0.push(format!(
+                "{what}: {} of {} differ, first [{i}] got {} want {}",
+                bad.len(),
+                w.len(),
+                got[i],
+                w[i]
+            ));
         }
     }
     fn eq<T: PartialEq + std::fmt::Debug>(&mut self, what: &str, got: T, want: T) {
-        if got != want { self.0.push(format!("{what}: got {got:?}, want {want:?}")); }
+        if got != want {
+            self.0.push(format!("{what}: got {got:?}, want {want:?}"));
+        }
     }
     fn check(self, name: &str) {
-        assert!(self.0.is_empty(), "{name}: {} mismatches\n  {}", self.0.len(), self.0.join("\n  "));
+        assert!(
+            self.0.is_empty(),
+            "{name}: {} mismatches\n  {}",
+            self.0.len(),
+            self.0.join("\n  ")
+        );
     }
 }
 
@@ -73,7 +92,15 @@ fn parsing_matches_js() {
     let gf = &g["fit"];
     d.eq("fit.n", f.recs.len() as u64, gf["n"].as_u64().unwrap());
     for (rec, want) in [(&f.recs[0], &gf["first"]), (f.recs.last().unwrap(), &gf["last"])] {
-        for (k, v) in [("t", rec.t), ("p", rec.p), ("hr", rec.hr), ("dist", rec.dist), ("alt", rec.alt), ("lat", rec.lat), ("lon", rec.lon)] {
+        for (k, v) in [
+            ("t", rec.t),
+            ("p", rec.p),
+            ("hr", rec.hr),
+            ("dist", rec.dist),
+            ("alt", rec.alt),
+            ("lat", rec.lat),
+            ("lon", rec.lon),
+        ] {
             d.opt(&format!("fit.rec.{k}"), v, &want[k], 1e-9);
         }
     }
@@ -84,11 +111,18 @@ fn parsing_matches_js() {
     let m = power::mmp(&s);
     let wm = gf["mmp"].as_object().unwrap();
     d.eq("fit.mmp.keys", m.len(), wm.len());
-    for (k, v) in wm { d.opt(&format!("fit.mmp[{k}]"), m.get(&k.parse().unwrap()).copied(), v, 1e-9); }
+    for (k, v) in wm {
+        d.opt(&format!("fit.mmp[{k}]"), m.get(&k.parse().unwrap()).copied(), v, 1e-9);
+    }
     let cp = power::fit_cp(&m);
     d.opt("fit.cp", cp.map(|c| c.cp), &gf["fitCP"]["cp"], 1e-6);
     d.opt("fit.wp", cp.map(|c| c.wp), &gf["fitCP"]["wp"], 1e-6);
-    d.num("fit.routeTotal", route::build_route(&f.recs).unwrap().total, &gf["routeTotal"], 1e-9);
+    d.num(
+        "fit.routeTotal",
+        route::build_route(&f.recs).unwrap().total,
+        &gf["routeTotal"],
+        1e-9,
+    );
     d.check("parse");
 }
 
@@ -123,7 +157,11 @@ fn check_case(name: &str) {
     d.num("pickSprint.m", out.sprint.m, &g["pickSprint"]["m"], 0.0);
     d.num("pickSprint.p", out.sprint.p, &g["pickSprint"]["p"], 1e-9);
     d.num("startP", out.start_p, &g["startP"], 0.0);
-    d.eq("suggest", norm(serde_json::to_value(&out.suggested_attacks).unwrap()), norm(g["suggest"].clone()));
+    d.eq(
+        "suggest",
+        norm(serde_json::to_value(&out.suggested_attacks).unwrap()),
+        norm(g["suggest"].clone()),
+    );
     for (a, w) in out.attacks.iter().zip(g["attacks"].as_array().unwrap()) {
         d.num("attack.x0", a.x0, &w["x0"], 1e-9);
         d.num("attack.x1", a.x1, &w["x1"], 1e-6);
@@ -146,11 +184,23 @@ fn check_case(name: &str) {
         d.num(&format!("tactic{i}.x1"), t.x1, &w["x1"], 1e-6);
         d.opt(&format!("tactic{i}.dur"), t.dur, &w["dur"], 0.0);
         d.opt(&format!("tactic{i}.p"), t.p, &w["p"], 1e-6);
-        d.eq(&format!("tactic{i}.label"), t.label.as_str(), w["label"].as_str().unwrap());
-        d.eq(&format!("tactic{i}.color"), t.color.as_str(), w["color"].as_str().unwrap());
+        d.eq(
+            &format!("tactic{i}.label"),
+            t.label.as_str(),
+            w["label"].as_str().unwrap(),
+        );
+        d.eq(
+            &format!("tactic{i}.color"),
+            t.color.as_str(),
+            w["color"].as_str().unwrap(),
+        );
         d.eq(&format!("tactic{i}.txt"), t.txt.as_str(), w["txt"].as_str().unwrap());
     }
-    d.eq("climbs", norm(serde_json::to_value(&p.climbs).unwrap()), norm(gp["climbs"].clone()));
+    d.eq(
+        "climbs",
+        norm(serde_json::to_value(&p.climbs).unwrap()),
+        norm(gp["climbs"].clone()),
+    );
     for k in ["mass", "cp", "wp", "sprintP", "sprintD", "p30", "p60"] {
         let got = serde_json::to_value(p).unwrap()[k].as_f64();
         d.opt(k, got, &gp[k], 0.0);
@@ -159,13 +209,21 @@ fn check_case(name: &str) {
 }
 
 #[test]
-fn case_default() { check_case("default"); }
+fn case_default() {
+    check_case("default");
+}
 #[test]
-fn case_laps2_nodraft() { check_case("laps2_nodraft"); }
+fn case_laps2_nodraft() {
+    check_case("laps2_nodraft");
+}
 #[test]
-fn case_attacks() { check_case("attacks"); }
+fn case_attacks() {
+    check_case("attacks");
+}
 #[test]
-fn case_gpx0612() { check_case("gpx0612"); }
+fn case_gpx0612() {
+    check_case("gpx0612");
+}
 
 #[test]
 fn defaults_match_golden_default_inputs() {

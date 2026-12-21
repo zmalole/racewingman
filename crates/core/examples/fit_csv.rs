@@ -5,5 +5,7 @@ fn main() {
     eprintln!("{:?}", fit.info);
     println!("t,p,hr,dist,alt");
     let f = |v: Option<f64>| v.map(|x| x.to_string()).unwrap_or_default();
-    for r in fit.recs { println!("{},{},{},{},{}", f(r.t), f(r.p), f(r.hr), f(r.dist), f(r.alt)); }
+    for r in fit.recs {
+        println!("{},{},{},{},{}", f(r.t), f(r.p), f(r.hr), f(r.dist), f(r.alt));
+    }
 }

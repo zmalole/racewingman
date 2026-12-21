@@ -6,8 +6,8 @@
 
 use crate::coach::{Coach, TestMode};
 use crate::js::km;
-use crate::screen::Reading;
 use crate::plan::Plan;
+use crate::screen::Reading;
 use serde::{Deserialize, Serialize};
 
 /// Live state. Serialized as-is for persistence and for the overlay.
@@ -62,8 +62,23 @@ pub struct Race {
 impl Default for Race {
     fn default() -> Self {
         Race {
-            x: 0.0, run: false, k: 1.0, w: None, x0: 0.0, raw: 0.0, msg: String::new(),
-            screen: String::new(), locked: false, app: None, power: None, power_age: f64::INFINITY, last_fix: None, agree: 0, stand: None, held: false, coach: Coach::default(),
+            x: 0.0,
+            run: false,
+            k: 1.0,
+            w: None,
+            x0: 0.0,
+            raw: 0.0,
+            msg: String::new(),
+            screen: String::new(),
+            locked: false,
+            app: None,
+            power: None,
+            power_age: f64::INFINITY,
+            last_fix: None,
+            agree: 0,
+            stand: None,
+            held: false,
+            coach: Coach::default(),
         }
     }
 }
@@ -74,7 +89,10 @@ const POWER_FRESH_S: f64 = 4.0;
 /// Highest screen power taken as real, W: 1.3 × your best power from the passport (its 1 s best);
 /// without one 4 × CP, else 2500 W.
 fn power_cap(p: &Plan) -> f64 {
-    let best = p.mmp.as_ref().and_then(|m| m.values().copied().filter(|v| v.is_finite()).reduce(f64::max));
+    let best = p
+        .mmp
+        .as_ref()
+        .and_then(|m| m.values().copied().filter(|v| v.is_finite()).reduce(f64::max));
     match (best, p.cp) {
         (Some(b), _) if b > 0.0 => 1.3 * b,
         (_, Some(cp)) if cp > 0.0 => 4.0 * cp,
@@ -88,13 +106,19 @@ fn power_cap(p: &Plan) -> f64 {
 pub enum RaceCmd {
     Toggle,
     /// Move by `m` metres
-    Nudge { m: f64 },
+    Nudge {
+        m: f64,
+    },
     /// "I'm here": set the position to `m` metres
-    Set { m: f64 },
+    Set {
+        m: f64,
+    },
     /// Back to the start, stopped
     Zero,
     /// Fake a coaching mode to check the overlay (`None` stops the test)
-    Test { mode: Option<TestMode> },
+    Test {
+        mode: Option<TestMode>,
+    },
 }
 
 const SEG: f64 = 50.0;
@@ -113,7 +137,9 @@ impl Race {
         self.power_age += dt;
         let live = self.power.filter(|_| self.power_age < POWER_FRESH_S);
         if !self.run || p.need.is_empty() {
-            if let Some(pw) = live { self.spend(p, pw, dt); }
+            if let Some(pw) = live {
+                self.spend(p, pw, dt);
+            }
             return;
         }
         let i = self.idx(p);
@@ -132,7 +158,11 @@ impl Race {
         if let (Some(cp), Some(w0)) = (p.cp, p.wp) {
             let w = self.w.unwrap_or(w0);
             // Floored at 0: below it is only ever a misread or a wrong CP/W′, which recovery would then have to undo.
-            self.w = Some(if pw > cp { (w - (pw - cp) * dt).max(0.0) } else { w0 - (w0 - w) * (-(cp - pw) * dt / w0).exp() });
+            self.w = Some(if pw > cp {
+                (w - (pw - cp) * dt).max(0.0)
+            } else {
+                w0 - (w0 - w) * (-(cp - pw) * dt / w0).exp()
+            });
         }
     }
 
@@ -140,8 +170,14 @@ impl Race {
         let total = p.map_or(f64::INFINITY, |p| p.total);
         match c {
             RaceCmd::Toggle => {
-                if p.is_none() { self.msg = "No plan loaded.".into(); return; }
-                if !self.run && self.x >= total { self.msg = "Finished. Press “Back to start” to ride again.".into(); return; }
+                if p.is_none() {
+                    self.msg = "No plan loaded.".into();
+                    return;
+                }
+                if !self.run && self.x >= total {
+                    self.msg = "Finished. Press “Back to start” to ride again.".into();
+                    return;
+                }
                 self.run = !self.run;
                 self.held = !self.run;
                 self.stand = None;
@@ -153,13 +189,26 @@ impl Race {
                 self.msg = format!("Position: {} km. Speed correction ×{:.2}", km(self.x), self.k);
             }
             RaceCmd::Zero => {
-                *self = Race { msg: "Reset to the start".into(), screen: std::mem::take(&mut self.screen), ..Race::default() };
+                *self = Race {
+                    msg: "Reset to the start".into(),
+                    screen: std::mem::take(&mut self.screen),
+                    ..Race::default()
+                };
             }
             RaceCmd::Test { mode } => {
-                if mode.is_some() && p.is_none() { self.msg = "No plan loaded.".into(); return; }
+                if mode.is_some() && p.is_none() {
+                    self.msg = "No plan loaded.".into();
+                    return;
+                }
                 self.coach.start_test(mode, now);
-                if let Some(p) = p { self.coach.test_tick(p, self.w, now); }
-                self.msg = if mode.is_some() { "TEST. Stop it with … → Stop test".into() } else { "Test stopped".into() };
+                if let Some(p) = p {
+                    self.coach.test_tick(p, self.w, now);
+                }
+                self.msg = if mode.is_some() {
+                    "TEST. Stop it with … → Stop test".into()
+                } else {
+                    "Test stopped".into()
+                };
             }
         }
     }
@@ -193,7 +242,9 @@ impl Race {
     pub fn ingest(&mut self, p: &Plan, app: &str, rd: &Reading, now: f64) {
         self.app = Some(app.to_string());
         self.coach.update(p, self.x, self.w, rd, now);
-        if let Some(m) = self.coach.msg.take() { self.msg = m; }
+        if let Some(m) = self.coach.msg.take() {
+            self.msg = m;
+        }
         // Above the cap it's a misread (e.g. Rouvy's red Z6 power icon read as a leading "1": 292 W → 1292 W):
         // keep the last good reading.
         if let Some(pw) = rd.power.map(f64::from).filter(|&pw| pw <= power_cap(p)) {
@@ -207,9 +258,14 @@ impl Race {
                 let mut best: Option<(f64, f64)> = None;
                 for &(m, has_km) in &rd.loose {
                     for c in [m, p.total - m] {
-                        if c < -50.0 || c > p.total + 50.0 { continue; }
-                        let pen = (c - self.x).abs() + if has_km { 0.0 } else { 120.0 } + if c == m { 0.0 } else { 40.0 };
-                        if best.is_none_or(|b| pen < b.1) { best = Some((c, pen)); }
+                        if c < -50.0 || c > p.total + 50.0 {
+                            continue;
+                        }
+                        let pen =
+                            (c - self.x).abs() + if has_km { 0.0 } else { 120.0 } + if c == m { 0.0 } else { 40.0 };
+                        if best.is_none_or(|b| pen < b.1) {
+                            best = Some((c, pen));
+                        }
                     }
                 }
                 (best.map(|b| b.0), false)
@@ -225,21 +281,31 @@ impl Race {
             None => 1500.0,
             Some(_) => 150.0 + 25.0 * since.min(120.0),
         };
-        if strong { tol = (tol * 2.0).max(if self.last_fix.is_none() { p.total } else { 400.0 }); }
+        if strong {
+            tol = (tol * 2.0).max(if self.last_fix.is_none() { p.total } else { 400.0 });
+        }
         if (c - self.x).abs() >= tol {
             self.agree = 0;
-            self.no_reading(format!("The distance in {app} doesn’t match the expected one. Correct it by hand."));
+            self.no_reading(format!(
+                "The distance in {app} doesn’t match the expected one. Correct it by hand."
+            ));
             return;
         }
         self.agree += 1;
-        if self.agree < 2 && self.last_fix.is_some() && (c - self.x).abs() > 300.0 { return; } // a jump: wait for a second reading
+        if self.agree < 2 && self.last_fix.is_some() && (c - self.x).abs() > 300.0 {
+            return;
+        } // a jump: wait for a second reading
         if self.run {
             self.stand = None;
         } else if !self.held {
             // Compare with where you stood, not with the last reading: at 1 reading/s you only move ~14 m between two.
             let s = self.stand.map_or(c, |s| s.min(c));
             self.stand = Some(s);
-            if c > s + 20.0 && c < p.total { self.run = true; self.stand = None; self.msg = String::new(); }
+            if c > s + 20.0 && c < p.total {
+                self.run = true;
+                self.stand = None;
+                self.msg = String::new();
+            }
         }
         self.set_x(c, p.total);
         self.last_fix = Some(now);
@@ -262,7 +328,11 @@ impl Race {
 
 /// "680 m" under 1 km, else "17.8 km".
 fn fmt_dist(m: f64) -> String {
-    if m < 1000.0 { format!("{} m", ((m / 10.0).round() * 10.0).max(0.0)) } else { format!("{} km", km(m)) }
+    if m < 1000.0 {
+        format!("{} m", ((m / 10.0).round() * 10.0).max(0.0))
+    } else {
+        format!("{} km", km(m))
+    }
 }
 
 #[cfg(test)]
@@ -271,10 +341,24 @@ mod tests {
 
     fn plan(n: usize, v: f64, need: f64) -> Plan {
         Plan {
-            name: "t".into(), total: n as f64 * 50.0, step: 50.0,
-            alt: vec![0.0; n + 1], grade: vec![0.0; n], need: vec![need; n], speed: vec![v; n], wbal: vec![1.0; n],
-            tactics: vec![], climbs: vec![], mass: Some(70.0), cp: Some(250.0), sprint_p: None, sprint_d: None,
-            p30: None, p60: None, wp: Some(10000.0), mmp: None,
+            name: "t".into(),
+            total: n as f64 * 50.0,
+            step: 50.0,
+            alt: vec![0.0; n + 1],
+            grade: vec![0.0; n],
+            need: vec![need; n],
+            speed: vec![v; n],
+            wbal: vec![1.0; n],
+            tactics: vec![],
+            climbs: vec![],
+            mass: Some(70.0),
+            cp: Some(250.0),
+            sprint_p: None,
+            sprint_d: None,
+            p30: None,
+            p60: None,
+            wp: Some(10000.0),
+            mmp: None,
         }
     }
 
@@ -285,9 +369,13 @@ mod tests {
         r.tick(&p, 1.0, 0.0);
         assert_eq!(r.x, 0.0, "stopped race doesn't move");
         r.apply(Some(&p), RaceCmd::Toggle, 0.0);
-        for _ in 0..40 { r.tick(&p, 0.25, 0.0); }
+        for _ in 0..40 {
+            r.tick(&p, 0.25, 0.0);
+        }
         assert!((r.x - 100.0).abs() < 1e-9);
-        for _ in 0..1000 { r.tick(&p, 1.0, 0.0); }
+        for _ in 0..1000 {
+            r.tick(&p, 1.0, 0.0);
+        }
         assert_eq!(r.x, 1000.0);
         assert!(!r.run);
         assert_eq!(r.msg, "Finish!");
@@ -295,7 +383,10 @@ mod tests {
 
     #[test]
     fn spends_and_recovers_w_prime() {
-        let mut r = Race { run: true, ..Race::default() };
+        let mut r = Race {
+            run: true,
+            ..Race::default()
+        };
         r.tick(&plan(20, 10.0, 350.0), 10.0, 0.0); // dt capped at 2 s: 100 W over CP × 2 s
         assert_eq!(r.w, Some(9800.0));
         r.tick(&plan(20, 10.0, 150.0), 2.0, 0.0);
@@ -307,7 +398,9 @@ mod tests {
         let p = plan(100, 10.0, 200.0);
         let mut r = Race::default();
         r.apply(Some(&p), RaceCmd::Toggle, 0.0);
-        for _ in 0..100 { r.tick(&p, 1.0, 0.0); } // 1000 m by plan
+        for _ in 0..100 {
+            r.tick(&p, 1.0, 0.0);
+        } // 1000 m by plan
         r.apply(Some(&p), RaceCmd::Set { m: 1100.0 }, 0.0); // really 10% further
         assert!((r.k - 1.06).abs() < 1e-9);
         assert_eq!(r.msg, "Position: 1.1 km. Speed correction ×1.06");
@@ -318,7 +411,10 @@ mod tests {
     }
 
     fn screen(done: f64, left: f64) -> Reading {
-        Reading { pair: Some((done, left)), ..Reading::default() }
+        Reading {
+            pair: Some((done, left)),
+            ..Reading::default()
+        }
     }
 
     #[test]
@@ -367,7 +463,15 @@ mod tests {
         let mut r = Race::default();
         r.tick(&p, 1.0, 0.0);
         assert_eq!(r.w, None, "no screen power: W′ untouched");
-        r.ingest(&p, "Rouvy", &Reading { power: Some(350), ..Reading::default() }, 0.0);
+        r.ingest(
+            &p,
+            "Rouvy",
+            &Reading {
+                power: Some(350),
+                ..Reading::default()
+            },
+            0.0,
+        );
         r.tick(&p, 1.0, 0.0);
         assert!(!r.run);
         assert_eq!(r.w, Some(9900.0)); // 100 W over CP for 1 s, before the race runs
@@ -393,12 +497,25 @@ mod tests {
     #[test]
     fn screen_power_drives_w_prime() {
         let p = plan(370, 10.0, 200.0); // plan says 200 W, under CP
-        let mut r = Race { run: true, ..Race::default() };
-        r.ingest(&p, "Rouvy", &Reading { power: Some(450), ..Reading::default() }, 0.0);
+        let mut r = Race {
+            run: true,
+            ..Race::default()
+        };
+        r.ingest(
+            &p,
+            "Rouvy",
+            &Reading {
+                power: Some(450),
+                ..Reading::default()
+            },
+            0.0,
+        );
         assert!(r.power_live());
         r.tick(&p, 1.0, 0.0);
         assert_eq!(r.w, Some(9800.0)); // 200 W over CP for 1 s
-        for _ in 0..4 { r.tick(&p, 1.0, 0.0); } // reading gets stale: back to the plan's 200 W
+        for _ in 0..4 {
+            r.tick(&p, 1.0, 0.0);
+        } // reading gets stale: back to the plan's 200 W
         assert!(!r.power_live());
         assert!(r.w.unwrap() > 9000.0 && r.w.unwrap() < 10000.0);
     }
@@ -406,21 +523,60 @@ mod tests {
     #[test]
     fn rejects_impossible_screen_power() {
         // Frame f1797534672: Rouvy's red Z6 bolt read as "1", 292 W → "1292 W"; best 1 s power 812 W.
-        let p = Plan { mmp: Some([("1".to_string(), 812.0), ("60".to_string(), 325.0)].into()), ..plan(370, 10.0, 200.0) };
-        let mut r = Race { run: true, ..Race::default() };
-        r.ingest(&p, "Rouvy", &Reading { power: Some(300), ..Reading::default() }, 0.0);
-        r.ingest(&p, "Rouvy", &Reading { power: Some(1292), ..Reading::default() }, 0.0);
+        let p = Plan {
+            mmp: Some([("1".to_string(), 812.0), ("60".to_string(), 325.0)].into()),
+            ..plan(370, 10.0, 200.0)
+        };
+        let mut r = Race {
+            run: true,
+            ..Race::default()
+        };
+        r.ingest(
+            &p,
+            "Rouvy",
+            &Reading {
+                power: Some(300),
+                ..Reading::default()
+            },
+            0.0,
+        );
+        r.ingest(
+            &p,
+            "Rouvy",
+            &Reading {
+                power: Some(1292),
+                ..Reading::default()
+            },
+            0.0,
+        );
         assert_eq!(r.power, Some(300.0));
         r.tick(&p, 1.0, 0.0);
         assert_eq!(r.w, Some(9950.0), "spent at 300 W, not 1292 W");
-        r.ingest(&p, "Rouvy", &Reading { power: Some(1000), ..Reading::default() }, 0.0);
-        assert_eq!(r.power, Some(1000.0), "a real sprint under 1.3 × the 1 s best still counts");
+        r.ingest(
+            &p,
+            "Rouvy",
+            &Reading {
+                power: Some(1000),
+                ..Reading::default()
+            },
+            0.0,
+        );
+        assert_eq!(
+            r.power,
+            Some(1000.0),
+            "a real sprint under 1.3 × the 1 s best still counts"
+        );
     }
 
     #[test]
     fn w_prime_never_negative() {
-        let mut r = Race { run: true, ..Race::default() };
-        for _ in 0..100 { r.tick(&plan(20, 10.0, 900.0), 1.0, 0.0); }
+        let mut r = Race {
+            run: true,
+            ..Race::default()
+        };
+        for _ in 0..100 {
+            r.tick(&plan(20, 10.0, 900.0), 1.0, 0.0);
+        }
         assert_eq!(r.w, Some(0.0));
     }
 }

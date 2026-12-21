@@ -15,7 +15,12 @@ export default defineConfig({
     emptyOutDir: true,
     target: 'safari16',
     rollupOptions: {
-      input: { planner: r('./ui/planner.html'), overlay: r('./ui/overlay.html'), profile: r('./ui/profile.html'), routes: r('./ui/routes.html') },
+      input: {
+        planner: r('./ui/planner.html'),
+        overlay: r('./ui/overlay.html'),
+        profile: r('./ui/profile.html'),
+        routes: r('./ui/routes.html'),
+      },
     },
   },
 });

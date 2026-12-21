@@ -4,7 +4,7 @@
 
 use crate::profile::hash;
 use crate::state::AppState;
-use race_core::{fit, gpx, rouvy, route};
+use race_core::{fit, gpx, route, rouvy};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -90,7 +90,14 @@ fn parse(name: &str, bytes: &[u8]) -> Result<Vec<f64>, String> {
 
 fn entry(id: String, name: String, alt: Vec<f64>) -> Result<RouteEntry, String> {
     let r = route::route_from_alt(&alt).map_err(|e| e.to_string())?;
-    Ok(RouteEntry { id, name, added: now_s(), total: r.total, gain: r.gain, alt })
+    Ok(RouteEntry {
+        id,
+        name,
+        added: now_s(),
+        total: r.total,
+        gain: r.gain,
+        alt,
+    })
 }
 
 /// "big-race.gpx" → "big-race"
@@ -102,7 +109,9 @@ fn title(file: &str) -> String {
 }
 
 fn spark(alt: &[f64]) -> Vec<f64> {
-    if alt.len() <= SPARK { return alt.to_vec(); }
+    if alt.len() <= SPARK {
+        return alt.to_vec();
+    }
     (0..SPARK).map(|i| alt[i * (alt.len() - 1) / (SPARK - 1)]).collect()
 }
 
@@ -110,16 +119,30 @@ fn view(lib: &Library) -> RoutesView {
     let mut routes: Vec<RouteSummary> = lib
         .routes
         .iter()
-        .map(|r| RouteSummary { id: r.id.clone(), name: r.name.clone(), added: r.added, total: r.total, gain: r.gain, spark: spark(&r.alt) })
+        .map(|r| RouteSummary {
+            id: r.id.clone(),
+            name: r.name.clone(),
+            added: r.added,
+            total: r.total,
+            gain: r.gain,
+            spark: spark(&r.alt),
+        })
         .collect();
     routes.sort_by(|a, b| b.added.cmp(&a.added));
-    RoutesView { routes, selected: lib.selected.clone() }
+    RoutesView {
+        routes,
+        selected: lib.selected.clone(),
+    }
 }
 
 fn selected_of(lib: &Library) -> Option<SelectedRoute> {
     let id = lib.selected.as_ref()?;
     let r = lib.routes.iter().find(|r| &r.id == id)?;
-    Some(SelectedRoute { id: r.id.clone(), name: r.name.clone(), alt: r.alt.clone() })
+    Some(SelectedRoute {
+        id: r.id.clone(),
+        name: r.name.clone(),
+        alt: r.alt.clone(),
+    })
 }
 
 /// Save, tell the routes window, and the planner too if the selection moved.
@@ -181,33 +204,69 @@ pub fn routes_add(app: AppHandle, state: State<'_, AppState>, files: Vec<(String
         }
     }
     let select = lib.selected.is_none() && first_new.is_some();
-    if select { lib.selected = first_new; }
-    let view = if added > 0 { changed(&app, &lib, select) } else { view(&lib) };
-    AddResult { view, added, dup, failed }
+    if select {
+        lib.selected = first_new;
+    }
+    let view = if added > 0 {
+        changed(&app, &lib, select)
+    } else {
+        view(&lib)
+    };
+    AddResult {
+        view,
+        added,
+        dup,
+        failed,
+    }
 }
 
 /// Add a route from a pasted Rouvy geometry API response (`{"geometry":[…]}`).
 #[tauri::command]
-pub fn routes_paste(app: AppHandle, state: State<'_, AppState>, name: String, text: String) -> Result<AddResult, String> {
-    let name = match name.trim() { "" => "Pasted route".to_string(), n => n.to_string() };
+pub fn routes_paste(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    name: String,
+    text: String,
+) -> Result<AddResult, String> {
+    let name = match name.trim() {
+        "" => "Pasted route".to_string(),
+        n => n.to_string(),
+    };
     let text = text.trim();
     let mut lib = state.routes.lock().unwrap();
     let id = hash(text.as_bytes());
     if lib.routes.iter().any(|r| r.id == id) {
-        return Ok(AddResult { view: view(&lib), added: 0, dup: vec![name], failed: vec![] });
+        return Ok(AddResult {
+            view: view(&lib),
+            added: 0,
+            dup: vec![name],
+            failed: vec![],
+        });
     }
     let pts = rouvy::parse_geometry(text).map_err(|e| e.to_string())?;
     let r = route::build_route(&pts).map_err(|e| e.to_string())?;
     lib.routes.push(entry(id.clone(), name, route::route_alt(&r))?);
     let select = lib.selected.is_none();
-    if select { lib.selected = Some(id); }
+    if select {
+        lib.selected = Some(id);
+    }
     let view = changed(&app, &lib, select);
-    Ok(AddResult { view, added: 1, dup: vec![], failed: vec![] })
+    Ok(AddResult {
+        view,
+        added: 1,
+        dup: vec![],
+        failed: vec![],
+    })
 }
 
 /// Planner saves from before the library existed: keep the route the planner already had.
 #[tauri::command]
-pub fn routes_adopt(app: AppHandle, state: State<'_, AppState>, name: String, alt: Vec<f64>) -> Result<SelectedRoute, String> {
+pub fn routes_adopt(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    name: String,
+    alt: Vec<f64>,
+) -> Result<SelectedRoute, String> {
     let mut lib = state.routes.lock().unwrap();
     let id = hash(&serde_json::to_vec(&alt).map_err(|e| e.to_string())?);
     if !lib.routes.iter().any(|r| r.id == id) {
@@ -223,7 +282,9 @@ pub fn routes_adopt(app: AppHandle, state: State<'_, AppState>, name: String, al
 pub fn routes_select(app: AppHandle, state: State<'_, AppState>, id: String) -> Result<RoutesView, String> {
     let v = {
         let mut lib = state.routes.lock().unwrap();
-        if !lib.routes.iter().any(|r| r.id == id) { return Err("This route is no longer in the list".into()); }
+        if !lib.routes.iter().any(|r| r.id == id) {
+            return Err("This route is no longer in the list".into());
+        }
         let moved = lib.selected.as_ref() != Some(&id);
         lib.selected = Some(id);
         changed(&app, &lib, moved)
@@ -238,7 +299,9 @@ pub fn routes_remove(app: AppHandle, state: State<'_, AppState>, id: String) -> 
     let mut lib = state.routes.lock().unwrap();
     lib.routes.retain(|r| r.id != id);
     let moved = lib.selected.as_ref() == Some(&id);
-    if moved { lib.selected = None; }
+    if moved {
+        lib.selected = None;
+    }
     changed(&app, &lib, moved)
 }
 

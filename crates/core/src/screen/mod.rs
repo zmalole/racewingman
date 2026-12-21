@@ -20,10 +20,18 @@ pub struct Observation {
 }
 
 impl Observation {
-    pub fn mid_y(&self) -> f64 { self.y + self.h / 2.0 }
-    pub fn mid_x(&self) -> f64 { self.x + self.w / 2.0 }
-    pub fn max_x(&self) -> f64 { self.x + self.w }
-    pub fn max_y(&self) -> f64 { self.y + self.h }
+    pub fn mid_y(&self) -> f64 {
+        self.y + self.h / 2.0
+    }
+    pub fn mid_x(&self) -> f64 {
+        self.x + self.w / 2.0
+    }
+    pub fn max_x(&self) -> f64 {
+        self.x + self.w
+    }
+    pub fn max_y(&self) -> f64 {
+        self.y + self.h
+    }
 }
 
 /// A leaderboard row.
@@ -57,7 +65,9 @@ pub struct Reading {
 }
 
 impl Reading {
-    pub fn is_empty(&self) -> bool { self.pair.is_none() && self.loose.is_empty() }
+    pub fn is_empty(&self) -> bool {
+        self.pair.is_none() && self.loose.is_empty()
+    }
 }
 
 /// A cycling app whose screen we can read.
@@ -70,7 +80,9 @@ pub trait ScreenApp: Send + Sync {
     fn parse(&self, obs: &[Observation], total: f64) -> Reading;
     /// Given the full-window pass, a part of the window with small text worth a second, sharper OCR pass (x, y, w, h as shares
     /// of the window, origin bottom left), e.g. the leaderboard.
-    fn detail(&self, _obs: &[Observation]) -> Option<Region> { None }
+    fn detail(&self, _obs: &[Observation]) -> Option<Region> {
+        None
+    }
 }
 
 /// x, y, width, height as shares of the window, origin bottom left (like Vision).
@@ -89,7 +101,11 @@ pub fn app_names() -> String {
 }
 
 /// Case-insensitive regex.
-pub(crate) fn re(p: &str) -> Regex { RegexBuilder::new(p).case_insensitive(true).build().unwrap() }
+pub(crate) fn re(p: &str) -> Regex {
+    RegexBuilder::new(p).case_insensitive(true).build().unwrap()
+}
 
 /// "17,81" or "17.81" → 17.81
-pub(crate) fn num(s: &str) -> Option<f64> { s.replace(',', ".").parse().ok() }
+pub(crate) fn num(s: &str) -> Option<f64> {
+    s.replace(',', ".").parse().ok()
+}

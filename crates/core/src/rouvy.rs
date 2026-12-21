@@ -49,7 +49,12 @@ pub fn parse_geometry(text: &str) -> Result<Vec<TrackPoint>> {
         let mut d = 0.0;
         pts[0].dist = Some(0.0);
         for i in 1..pts.len() {
-            d += haversine(pts[i - 1].lat.unwrap(), pts[i - 1].lon.unwrap(), pts[i].lat.unwrap(), pts[i].lon.unwrap());
+            d += haversine(
+                pts[i - 1].lat.unwrap(),
+                pts[i - 1].lon.unwrap(),
+                pts[i].lat.unwrap(),
+                pts[i].lon.unwrap(),
+            );
             pts[i].dist = Some(d);
         }
     }
@@ -63,7 +68,13 @@ mod tests {
     #[test]
     fn parses_distance_and_altitude() {
         let pts: Vec<String> = (0..=200)
-            .map(|i| format!(r#"{{"latitude":50.2,"longitude":15.88,"altitude":{},"distance":{}}}"#, 240.0 + i as f64 * 0.1, i as f64 * 5.0))
+            .map(|i| {
+                format!(
+                    r#"{{"latitude":50.2,"longitude":15.88,"altitude":{},"distance":{}}}"#,
+                    240.0 + i as f64 * 0.1,
+                    i as f64 * 5.0
+                )
+            })
             .collect();
         let text = format!(r#"{{"geometry":[{}]}}"#, pts.join(","));
         let p = parse_geometry(&text).unwrap();

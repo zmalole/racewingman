@@ -5,18 +5,20 @@
 //! so each call waits on a channel with a timeout.
 
 use crate::{CaptureError, Frame, Observation, ScreenApp};
-use objc2_core_foundation::{CFDictionary, CGPoint, CGRect, CGSize};
-use race_core::screen::Region;
 use block2::RcBlock;
 use objc2::rc::{autoreleasepool, Retained};
 use objc2::AnyThread;
+use objc2_core_foundation::{CFDictionary, CGPoint, CGRect, CGSize};
 use objc2_core_graphics::{
-    kCGWindowBounds, CGImage, CGPreflightScreenCaptureAccess, CGRectMakeWithDictionaryRepresentation, CGRequestScreenCaptureAccess,
-    CGWindowID, CGWindowListCopyWindowInfo, CGWindowListOption,
+    kCGWindowBounds, CGImage, CGPreflightScreenCaptureAccess, CGRectMakeWithDictionaryRepresentation,
+    CGRequestScreenCaptureAccess, CGWindowID, CGWindowListCopyWindowInfo, CGWindowListOption,
 };
 use objc2_foundation::{NSArray, NSDictionary, NSError};
-use objc2_screen_capture_kit::{SCContentFilter, SCScreenshotManager, SCShareableContent, SCStreamConfiguration, SCWindow};
+use objc2_screen_capture_kit::{
+    SCContentFilter, SCScreenshotManager, SCShareableContent, SCStreamConfiguration, SCWindow,
+};
 use objc2_vision::{VNImageRequestHandler, VNRecognizeTextRequest, VNRequest, VNRequestTextRecognitionLevel};
+use race_core::screen::Region;
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
@@ -36,12 +38,19 @@ thread_local! {
 
 /// Vision recognition level: `Accurate` is the Swift app's choice; `Fast` is cheaper.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Level { Accurate, Fast }
+pub enum Level {
+    Accurate,
+    Fast,
+}
 
 /// Ask macOS once per launch; never poll ScreenCaptureKit without permission (that re-triggers the prompt).
 fn permitted() -> bool {
-    if CGPreflightScreenCaptureAccess() { return true; }
-    if !ASKED.swap(true, Ordering::Relaxed) { let _ = CGRequestScreenCaptureAccess(); }
+    if CGPreflightScreenCaptureAccess() {
+        return true;
+    }
+    if !ASKED.swap(true, Ordering::Relaxed) {
+        let _ = CGRequestScreenCaptureAccess();
+    }
     false
 }
 
@@ -52,20 +61,41 @@ fn find_window(apps: &[&'static dyn ScreenApp]) -> Result<(Retained<SCWindow>, &
         // SAFETY: ScreenCaptureKit hands over a valid (or null) object for the duration of the call.
         let _ = tx.send(unsafe { Retained::retain(c) });
     });
-    unsafe { SCShareableContent::getShareableContentExcludingDesktopWindows_onScreenWindowsOnly_completionHandler(true, false, &block) };
-    let content = rx.recv_timeout(TIMEOUT).ok().flatten().ok_or(CaptureError::NoPermission)?;
+    unsafe {
+        SCShareableContent::getShareableContentExcludingDesktopWindows_onScreenWindowsOnly_completionHandler(
+            true, false, &block,
+        )
+    };
+    let content = rx
+        .recv_timeout(TIMEOUT)
+        .ok()
+        .flatten()
+        .ok_or(CaptureError::NoPermission)?;
     let windows = unsafe { content.windows() };
-    let area = |w: &SCWindow| { let f = unsafe { w.frame() }; f.size.width * f.size.height };
+    let area = |w: &SCWindow| {
+        let f = unsafe { w.frame() };
+        f.size.width * f.size.height
+    };
     let mut best: Option<(Retained<SCWindow>, usize)> = None;
     for w in windows.iter() {
         let f = unsafe { w.frame() };
-        if f.size.width <= 400.0 || f.size.height <= 300.0 { continue; }
-        let Some(a) = (unsafe { w.owningApplication() }) else { continue };
+        if f.size.width <= 400.0 || f.size.height <= 300.0 {
+            continue;
+        }
+        let Some(a) = (unsafe { w.owningApplication() }) else {
+            continue;
+        };
         let name = unsafe { a.applicationName() }.to_string().to_lowercase();
         let bid = unsafe { a.bundleIdentifier() }.to_string().to_lowercase();
-        let Some(rank) = apps.iter().position(|app| app.owns_window(&name, &bid)) else { continue };
-        let better = best.as_ref().is_none_or(|(bw, br)| rank < *br || (rank == *br && area(&w) > area(bw)));
-        if better { best = Some((w, rank)); }
+        let Some(rank) = apps.iter().position(|app| app.owns_window(&name, &bid)) else {
+            continue;
+        };
+        let better = best
+            .as_ref()
+            .is_none_or(|(bw, br)| rank < *br || (rank == *br && area(&w) > area(bw)));
+        if better {
+            best = Some((w, rank));
+        }
     }
     best.map(|(w, r)| (w, apps[r])).ok_or(CaptureError::WindowNotFound)
 }
@@ -86,7 +116,10 @@ fn shoot(w: &SCWindow, crop: Option<Region>) -> Result<Retained<CGImage>, Captur
         cfg.setShowsCursor(false);
         if crop.is_some() {
             // Points, origin top left of the window.
-            cfg.setSourceRect(CGRect::new(CGPoint::new(rx * f.size.width, (1.0 - ry - rh) * f.size.height), CGSize::new(cw, ch)));
+            cfg.setSourceRect(CGRect::new(
+                CGPoint::new(rx * f.size.width, (1.0 - ry - rh) * f.size.height),
+                CGSize::new(cw, ch),
+            ));
         }
     }
     let (tx, rx) = mpsc::channel::<Option<Retained<CGImage>>>();
@@ -95,7 +128,10 @@ fn shoot(w: &SCWindow, crop: Option<Region>) -> Result<Retained<CGImage>, Captur
         let _ = tx.send(unsafe { Retained::retain(img) });
     });
     unsafe { SCScreenshotManager::captureImageWithFilter_configuration_completionHandler(&filter, &cfg, Some(&block)) };
-    rx.recv_timeout(TIMEOUT).ok().flatten().ok_or(CaptureError::CaptureFailed)
+    rx.recv_timeout(TIMEOUT)
+        .ok()
+        .flatten()
+        .ok_or(CaptureError::CaptureFailed)
 }
 
 /// The second, sharper pass's boxes replace the full pass's ones they overlap; the full pass keeps what it missed.
@@ -107,7 +143,15 @@ fn merge(mut obs: Vec<Observation>, zoom: Vec<Observation>) -> Vec<Observation> 
 
 /// Boxes of an image of region `r` → whole-window coordinates.
 fn place(obs: Vec<Observation>, (rx, ry, rw, rh): Region) -> Vec<Observation> {
-    obs.into_iter().map(|o| Observation { x: rx + o.x * rw, y: ry + o.y * rh, w: o.w * rw, h: o.h * rh, ..o }).collect()
+    obs.into_iter()
+        .map(|o| Observation {
+            x: rx + o.x * rw,
+            y: ry + o.y * rh,
+            w: o.w * rw,
+            h: o.h * rh,
+            ..o
+        })
+        .collect()
 }
 
 /// Shared area of two boxes over the smaller one's area.
@@ -129,9 +173,14 @@ fn ocr(img: &CGImage, level: Level, roi: Option<Region>) -> Vec<Observation> {
     if let Some((x, y, w, h)) = roi {
         unsafe { req.setRegionOfInterest(CGRect::new(CGPoint::new(x, y), CGSize::new(w, h))) };
     }
-    let handler = unsafe { VNImageRequestHandler::initWithCGImage_options(VNImageRequestHandler::alloc(), img, &NSDictionary::new()) };
+    let handler = unsafe {
+        VNImageRequestHandler::initWithCGImage_options(VNImageRequestHandler::alloc(), img, &NSDictionary::new())
+    };
     let as_req: Retained<VNRequest> = Retained::into_super(Retained::into_super(req.clone()));
-    if handler.performRequests_error(&NSArray::from_retained_slice(&[as_req])).is_err() {
+    if handler
+        .performRequests_error(&NSArray::from_retained_slice(&[as_req]))
+        .is_err()
+    {
         return vec![];
     }
     let Some(results) = req.results() else { return vec![] };
@@ -140,7 +189,13 @@ fn ocr(img: &CGImage, level: Level, roi: Option<Region>) -> Vec<Observation> {
         .filter_map(|o| {
             let text = o.topCandidates(1).firstObject()?.string().to_string();
             let b = unsafe { o.boundingBox() };
-            Some(Observation { text, x: b.origin.x, y: b.origin.y, w: b.size.width, h: b.size.height })
+            Some(Observation {
+                text,
+                x: b.origin.x,
+                y: b.origin.y,
+                w: b.size.width,
+                h: b.size.height,
+            })
         })
         .collect();
     place(obs, roi.unwrap_or((0.0, 0.0, 1.0, 1.0)))
@@ -150,11 +205,16 @@ fn ocr(img: &CGImage, level: Level, roi: Option<Region>) -> Vec<Observation> {
 /// None when the window is gone. An `SCWindow` keeps the frame it had when it was listed.
 fn live_size(id: CGWindowID) -> Option<CGSize> {
     let list = CGWindowListCopyWindowInfo(CGWindowListOption::OptionIncludingWindow, id)?;
-    if list.count() < 1 { return None; }
+    if list.count() < 1 {
+        return None;
+    }
     // SAFETY: the window list holds CFDictionary entries; kCGWindowBounds maps to a CGRect dictionary.
     unsafe {
         let info = list.value_at_index(0).cast::<CFDictionary>().as_ref()?;
-        let bounds = info.value((kCGWindowBounds as *const objc2_core_foundation::CFString).cast()).cast::<CFDictionary>().as_ref()?;
+        let bounds = info
+            .value((kCGWindowBounds as *const objc2_core_foundation::CFString).cast())
+            .cast::<CFDictionary>()
+            .as_ref()?;
         let mut r = CGRect::new(CGPoint::new(0.0, 0.0), CGSize::new(0.0, 0.0));
         CGRectMakeWithDictionaryRepresentation(Some(bounds), &mut r).then_some(r.size)
     }
@@ -169,7 +229,8 @@ fn same_size(a: CGSize, b: CGSize) -> bool {
 /// (shots and crops are sized from the frame the window was found with).
 fn window(apps: &[&'static dyn ScreenApp]) -> Result<(Retained<SCWindow>, &'static dyn ScreenApp), CaptureError> {
     let cached = WINDOW.with_borrow(|c| c.clone()).filter(|(w, _, at)| {
-        at.elapsed() < WINDOW_TTL && live_size(unsafe { w.windowID() }).is_some_and(|s| same_size(s, unsafe { w.frame() }.size))
+        at.elapsed() < WINDOW_TTL
+            && live_size(unsafe { w.windowID() }).is_some_and(|s| same_size(s, unsafe { w.frame() }.size))
     });
     if let Some((w, app, _)) = cached {
         return Ok((w, app));
@@ -182,7 +243,9 @@ fn window(apps: &[&'static dyn ScreenApp]) -> Result<(Retained<SCWindow>, &'stat
 /// Full-window OCR, then the app's small-text `detail` region (found from the first pass) shot again
 /// as a sharp crop and read on its own. With `save`, writes `<save>.png` and `<save>-detail.png`.
 pub fn capture(apps: &[&'static dyn ScreenApp], save: Option<&str>) -> Result<Frame, CaptureError> {
-    if !permitted() { return Err(CaptureError::NoPermission); }
+    if !permitted() {
+        return Err(CaptureError::NoPermission);
+    }
     autoreleasepool(|_| {
         let (mut w, app) = window(apps)?;
         let img = match shoot(&w, None) {
@@ -194,11 +257,15 @@ pub fn capture(apps: &[&'static dyn ScreenApp], save: Option<&str>) -> Result<Fr
                 shoot(&w, None)?
             }
         };
-        if let Some(s) = save { write_png(&img, &format!("{s}.png")); }
+        if let Some(s) = save {
+            write_png(&img, &format!("{s}.png"));
+        }
         let mut obs = ocr(&img, LEVEL, None);
         if let Some(r) = app.detail(&obs) {
             if let Ok(crop) = shoot(&w, Some(r)) {
-                if let Some(s) = save { write_png(&crop, &format!("{s}-detail.png")); }
+                if let Some(s) = save {
+                    write_png(&crop, &format!("{s}-detail.png"));
+                }
                 obs = merge(obs, place(ocr(&crop, LEVEL, None), r));
             }
         }
@@ -210,9 +277,18 @@ pub fn capture(apps: &[&'static dyn ScreenApp], save: Option<&str>) -> Result<Fr
 fn write_png(img: &CGImage, path: &str) {
     use objc2_core_foundation::{CFString, CFURLPathStyle, CFURL};
     use objc2_image_io::CGImageDestination;
-    let Some(url) = CFURL::with_file_system_path(None, Some(&CFString::from_str(path)), CFURLPathStyle::CFURLPOSIXPathStyle, false) else { return };
+    let Some(url) = CFURL::with_file_system_path(
+        None,
+        Some(&CFString::from_str(path)),
+        CFURLPathStyle::CFURLPOSIXPathStyle,
+        false,
+    ) else {
+        return;
+    };
     unsafe {
-        let Some(d) = CGImageDestination::with_url(&url, &CFString::from_static_str("public.png"), 1, None) else { return };
+        let Some(d) = CGImageDestination::with_url(&url, &CFString::from_static_str("public.png"), 1, None) else {
+            return;
+        };
         d.add_image(img, None);
         d.finalize();
     }
@@ -225,7 +301,14 @@ pub fn ocr_png(path: &str, level: Level, app: Option<&dyn ScreenApp>) -> Option<
     let c = std::ffi::CString::new(path).ok()?;
     autoreleasepool(|_| {
         let dp = unsafe { CGDataProvider::with_filename(c.as_ptr()) }?;
-        let img = unsafe { CGImage::with_png_data_provider(Some(&dp), std::ptr::null(), false, CGColorRenderingIntent::RenderingIntentDefault) }?;
+        let img = unsafe {
+            CGImage::with_png_data_provider(
+                Some(&dp),
+                std::ptr::null(),
+                false,
+                CGColorRenderingIntent::RenderingIntentDefault,
+            )
+        }?;
         let obs = ocr(&img, level, None);
         Some(match app.and_then(|a| a.detail(&obs)) {
             Some(r) => merge(obs, ocr(&img, level, Some(r))),
@@ -243,7 +326,10 @@ mod tests {
         let s = |w, h| CGSize::new(w, h);
         assert!(same_size(s(1512.0, 945.0), s(1512.0, 945.0)));
         assert!(same_size(s(1512.0, 945.0), s(1512.5, 944.0)));
-        assert!(!same_size(s(1512.0, 945.0), s(1512.0, 982.0)), "full screen adds the title bar height");
+        assert!(
+            !same_size(s(1512.0, 945.0), s(1512.0, 982.0)),
+            "full screen adds the title bar height"
+        );
         assert!(!same_size(s(1200.0, 800.0), s(1512.0, 982.0)));
     }
 }
