@@ -31,6 +31,7 @@ pub fn run() {
             routes::route_selected,
             routes::routes_add,
             routes::routes_paste,
+            routes::routes_fetch,
             routes::routes_clear,
             routes::routes_adopt,
             routes::routes_select,

@@ -5,6 +5,7 @@ pub mod defaults;
 pub mod fit;
 pub mod gpx;
 pub mod js;
+pub mod mywhoosh;
 pub mod physics;
 pub mod plan;
 pub mod planner;

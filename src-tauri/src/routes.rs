@@ -1,10 +1,10 @@
-//! Route library: route files (GPX or FIT) or pasted Rouvy geometry the user added, and which one the planner plans.
+//! Route library: route files (GPX or FIT), pasted Rouvy geometry or MyWhoosh links the user added, and which one the planner plans.
 //! Saved in `routes.json`. `routes:changed` carries the list; `route:selected` carries the
 //! route the planner should use (or `null` when the selected route was removed).
 
 use crate::profile::hash;
 use crate::state::AppState;
-use race_core::{fit, gpx, route, rouvy};
+use race_core::{fit, gpx, mywhoosh, route, rouvy};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -70,6 +70,12 @@ pub struct AddResult {
     dup: Vec<String>,
     /// "file: reason"
     failed: Vec<String>,
+    /// Name the added (or duplicate) route got, for single-route imports.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    name: Option<String>,
+    /// Imported, but something looks off.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    warning: Option<String>,
 }
 
 fn now_s() -> u64 {
@@ -217,6 +223,8 @@ pub fn routes_add(app: AppHandle, state: State<'_, AppState>, files: Vec<(String
         added,
         dup,
         failed,
+        name: None,
+        warning: None,
     }
 }
 
@@ -233,30 +241,134 @@ pub fn routes_paste(
         n => n.to_string(),
     };
     let text = text.trim();
-    let mut lib = state.routes.lock().unwrap();
     let id = hash(text.as_bytes());
+    if state.routes.lock().unwrap().routes.iter().any(|r| r.id == id) {
+        // Already there: reported as a duplicate without parsing.
+        return add_one(&app, &state, id, name, &[], None);
+    }
+    let pts = rouvy::parse_geometry(text).map_err(|e| e.to_string())?;
+    add_one(&app, &state, id, name, &pts, None)
+}
+
+/// Add one parsed route unless a route with this id is already in the library.
+/// With nothing selected yet, the new route gets selected.
+fn add_one(
+    app: &AppHandle,
+    state: &AppState,
+    id: String,
+    name: String,
+    pts: &[fit::TrackPoint],
+    warning: Option<String>,
+) -> Result<AddResult, String> {
+    let mut lib = state.routes.lock().unwrap();
     if lib.routes.iter().any(|r| r.id == id) {
         return Ok(AddResult {
             view: view(&lib),
             added: 0,
-            dup: vec![name],
+            dup: vec![name.clone()],
             failed: vec![],
+            name: Some(name),
+            warning: None,
         });
     }
-    let pts = rouvy::parse_geometry(text).map_err(|e| e.to_string())?;
-    let r = route::build_route(&pts).map_err(|e| e.to_string())?;
-    lib.routes.push(entry(id.clone(), name, route::route_alt(&r))?);
+    let r = route::build_route(pts).map_err(|e| e.to_string())?;
+    lib.routes.push(entry(id.clone(), name.clone(), route::route_alt(&r))?);
     let select = lib.selected.is_none();
     if select {
         lib.selected = Some(id);
     }
-    let view = changed(&app, &lib, select);
+    let view = changed(app, &lib, select);
     Ok(AddResult {
         view,
         added: 1,
         dup: vec![],
         failed: vec![],
+        name: Some(name),
+        warning,
     })
+}
+
+async fn get(client: &reqwest::Client, url: &str, site: &str) -> Result<String, String> {
+    let res = client
+        .get(url)
+        .send()
+        .await
+        .map_err(|e| format!("Couldn’t reach {site}: {}", e.without_url()))?;
+    let status = res.status();
+    if !status.is_success() {
+        return Err(format!("{site} returned {}", status.as_u16()));
+    }
+    res.text()
+        .await
+        .map_err(|e| format!("Couldn’t read the {site} response: {}", e.without_url()))
+}
+
+/// Add a route from a MyWhoosh event link or a mywhooshinfo.com route link: the event API names
+/// the course page, and the course page carries the profile. This is the app's only outbound HTTP.
+#[tauri::command]
+pub async fn routes_fetch(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    name: String,
+    url: String,
+) -> Result<AddResult, String> {
+    let client = reqwest::Client::builder()
+        .user_agent("RaceWingman")
+        .timeout(std::time::Duration::from_secs(20))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let (event, course) = match mywhoosh::parse_link(&url).map_err(|e| e.to_string())? {
+        mywhoosh::Link::Route(u) => (None, u),
+        mywhoosh::Link::Event(id) => {
+            let json = get(&client, &mywhoosh::event_api_url(&id), "MyWhoosh").await?;
+            let e = mywhoosh::parse_event(&json).map_err(|e| e.to_string())?;
+            let Ok(mywhoosh::Link::Route(u)) = mywhoosh::parse_link(&e.course_url) else {
+                return Err(format!(
+                    "The event’s course details link isn’t a mywhooshinfo.com route: {}",
+                    e.course_url
+                ));
+            };
+            (Some(e), u)
+        }
+    };
+    let html = get(&client, &course, "mywhooshinfo.com").await?;
+    let profile = mywhoosh::parse_route_page(&html).map_err(|e| e.to_string())?;
+
+    let typed = name.trim();
+    let name = [
+        Some(typed.to_string()),
+        event.as_ref().map(|e| e.name.clone()),
+        profile.name.clone(),
+    ]
+    .into_iter()
+    .flatten()
+    .find(|n| !n.trim().is_empty())
+    .unwrap_or_else(|| "MyWhoosh route".into());
+
+    let course_m = profile.points.iter().filter_map(|p| p.dist).fold(0.0, f64::max);
+    let warning = event.as_ref().and_then(|e| {
+        let ev = e.distance_m?;
+        let laps = if e.laps > 1 {
+            format!(" ({} laps)", e.laps)
+        } else {
+            String::new()
+        };
+        ((ev - course_m).abs() > 0.03 * ev).then(|| {
+            format!(
+                "The event is {:.1} km{laps} but the course profile is {:.1} km: check laps.",
+                ev / 1000.0,
+                course_m / 1000.0
+            )
+        })
+    });
+    add_one(
+        &app,
+        &state,
+        hash(profile.data.as_bytes()),
+        name,
+        &profile.points,
+        warning,
+    )
 }
 
 /// Planner saves from before the library existed: keep the route the planner already had.

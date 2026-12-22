@@ -32,6 +32,7 @@ export const routeSelected = () => invoke<SelectedRoute | null>('route_selected'
 export const routesAdd = (files: [string, number[]][]) => invoke<RoutesAddResult>('routes_add', { files });
 export const routesClear = () => invoke<RoutesView>('routes_clear');
 export const routesPaste = (name: string, text: string) => invoke<RoutesAddResult>('routes_paste', { name, text });
+export const routesFetch = (name: string, url: string) => invoke<RoutesAddResult>('routes_fetch', { name, url });
 export const routesAdopt = (name: string, alt: number[]) => invoke<SelectedRoute>('routes_adopt', { name, alt });
 export const routesSelect = (id: string) => invoke<RoutesView>('routes_select', { id });
 export const routesRemove = (id: string) => invoke<RoutesView>('routes_remove', { id });

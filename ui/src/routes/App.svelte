@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { onRoutes, routesAdd, routesClear, routesGet, routesPaste, routesRemove, routesSelect } from '../shared/api';
+  import { onRoutes, routesAdd, routesClear, routesFetch, routesGet, routesPaste, routesRemove, routesSelect } from '../shared/api';
   import { fmtKm } from '../shared/format';
   import type { RouteSummary, RoutesView } from '../shared/types';
 
@@ -72,6 +72,34 @@
         pasteName = '';
         pasteText = '';
         pasteOpen = false;
+      } else {
+        note = `Already in the list: ${r.dup.join(', ')}.`;
+      }
+    } catch (x) {
+      err = String(x);
+    }
+    busy = false;
+  }
+
+  /** MyWhoosh event or mywhooshinfo.com route link; the backend fetches the profile. */
+  let linkOpen = $state(false);
+  let linkName = $state('');
+  let linkUrl = $state('');
+
+  async function onLink(e: SubmitEvent) {
+    e.preventDefault();
+    if (!linkUrl.trim() || busy) return;
+    busy = true;
+    note = '';
+    err = '';
+    try {
+      const r = await routesFetch(linkName, linkUrl);
+      v = r.view;
+      if (r.added) {
+        note = `Added ${r.name ?? 'MyWhoosh route'}.` + (r.warning ? ` ${r.warning}` : '');
+        linkName = '';
+        linkUrl = '';
+        linkOpen = false;
       } else {
         note = `Already in the list: ${r.dup.join(', ')}.`;
       }
@@ -153,7 +181,26 @@
     <label class="fbtn pri" aria-busy={busy}>
       {busy ? 'Reading…' : 'Add routes: GPX or FIT'}<input type="file" accept=".gpx,.fit" multiple disabled={busy} onchange={onAdd} />
     </label>
-    <button class="fbtn" aria-expanded={pasteOpen} aria-controls="paste" onclick={() => (pasteOpen = !pasteOpen)}>
+    <button
+      class="fbtn"
+      aria-expanded={linkOpen}
+      aria-controls="link"
+      onclick={() => {
+        linkOpen = !linkOpen;
+        pasteOpen = false;
+      }}
+    >
+      {linkOpen ? 'Close link' : 'Add from MyWhoosh link'}
+    </button>
+    <button
+      class="fbtn"
+      aria-expanded={pasteOpen}
+      aria-controls="paste"
+      onclick={() => {
+        pasteOpen = !pasteOpen;
+        linkOpen = false;
+      }}
+    >
       {pasteOpen ? 'Close paste' : 'Paste route profile (JSON)'}
     </button>
   </div>
@@ -162,6 +209,33 @@
     {#if err}<div class="err" role="alert">{err}</div>{/if}
   </div>
 </header>
+
+{#if linkOpen}
+  <section class="band" id="link">
+    <h2>Add a MyWhoosh route</h2>
+    <form class="paste" onsubmit={onLink}>
+      <div class="help">
+        <p class="mut small">
+          Paste a MyWhoosh event link, or the event’s course details link on mywhooshinfo.com. The app downloads the route profile from
+          there. Only distance and elevation are kept.
+        </p>
+        <p class="mut small">
+          RaceWingman is not affiliated with or endorsed by MyWhoosh or MyWhooshInfo. Only import routes you have access to, and only for
+          your own use.
+        </p>
+      </div>
+      <label>
+        Event or route link
+        <input type="url" use:focus bind:value={linkUrl} spellcheck="false" placeholder="https://event.mywhoosh.com/event/detail/…" />
+      </label>
+      <label>Route name <input type="text" bind:value={linkName} placeholder="Leave empty to use the event’s name" /></label>
+      <div class="row">
+        <button type="submit" class="btn pri" disabled={busy || !linkUrl.trim()}>{busy ? 'Fetching…' : 'Add route'}</button>
+        <button type="button" class="btn" onclick={() => (linkOpen = false)}>Cancel</button>
+      </div>
+    </form>
+  </section>
+{/if}
 
 {#if pasteOpen}
   <section class="band" id="paste">

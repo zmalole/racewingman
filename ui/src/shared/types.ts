@@ -178,6 +178,10 @@ export interface RoutesAddResult {
   added: number;
   dup: string[];
   failed: string[];
+  /** Name the route got (single-route imports: paste, link). */
+  name?: string;
+  /** Imported, but something looks off (e.g. event and course distances differ). */
+  warning?: string;
 }
 
 /** Mirror of race_core::PlannerOutput. W′ (`wp`) in kJ, sim W values in J. */
