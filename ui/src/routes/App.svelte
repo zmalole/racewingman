@@ -183,17 +183,6 @@
     </label>
     <button
       class="fbtn"
-      aria-expanded={linkOpen}
-      aria-controls="link"
-      onclick={() => {
-        linkOpen = !linkOpen;
-        pasteOpen = false;
-      }}
-    >
-      {linkOpen ? 'Close MyWhoosh link' : 'Add from MyWhoosh link'}
-    </button>
-    <button
-      class="fbtn"
       aria-expanded={pasteOpen}
       aria-controls="paste"
       onclick={() => {
@@ -202,6 +191,17 @@
       }}
     >
       {pasteOpen ? 'Close Rouvy paste' : 'Add from Rouvy (paste JSON)'}
+    </button>
+    <button
+      class="fbtn"
+      aria-expanded={linkOpen}
+      aria-controls="link"
+      onclick={() => {
+        linkOpen = !linkOpen;
+        pasteOpen = false;
+      }}
+    >
+      {linkOpen ? 'Close MyWhoosh link' : 'Add from MyWhoosh link'}
     </button>
   </div>
   <div class="msg">
