@@ -2,7 +2,7 @@
 
 A race planner and live overlay for indoor cycling races on macOS.
 
-- **Planner**: load a route (GPX, FIT, or pasted Rouvy route geometry) and your power curve. It simulates the race against the group and gives a pacing plan: climbs, where W′ runs out, attacks and the sprint.
+- **Planner**: load a route (GPX, FIT, a MyWhoosh event link, or pasted Rouvy route geometry) and your power curve. It simulates the race against the group and gives a pacing plan: climbs, where W′ runs out, attacks and the sprint.
 - **Overlay**: a small always-on-top HUD that sits over your cycling app. It reads the race distance, your power and the leaderboard gaps from the screen (on-device OCR with Apple Vision) and coaches you through the plan.
 
 Currently it reads Rouvy’s screen layout. Support for other apps is planned.
@@ -20,7 +20,7 @@ Built with Tauri 2: a Rust workspace for the logic and capture, and a Svelte 5 U
 
 ### Planner
 
-- **Route input**: GPX, FIT, or route geometry pasted from Rouvy. Multi-lap races and drafting are supported.
+- **Route input**: GPX, FIT, a MyWhoosh event or mywhooshinfo.com route link (the app downloads the course profile), or route geometry pasted from Rouvy. Multi-lap races and drafting are supported.
 - **Power profile**: your power curve (MMP) and critical power (CP), from your rides or a power passport.
 - **Simulation**: physics model of speed on the route plus Skiba W′ balance, so you see where your anaerobic reserve runs out.
 - **Tactics**: climbs, attack points and the sprint, with target power per zone.
@@ -127,7 +127,7 @@ Screen parsing is per app; capture, coach and overlay are app-agnostic. To suppo
 
 ## Data and privacy
 
-Everything runs locally. Screen captures are processed on-device and are not stored or sent anywhere. Routes you paste from Rouvy are for your own use: only import routes you have access to.
+Everything runs locally. Screen captures are processed on-device and are not stored or sent anywhere. The only network requests the app makes are when you add a route from a MyWhoosh link: it downloads the event from mywhoosh.com and the course profile from mywhooshinfo.com. Routes you import from Rouvy or MyWhoosh are for your own use: only import routes you have access to.
 
 ## Trademarks
 

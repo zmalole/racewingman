@@ -179,7 +179,7 @@
   </div>
   <div class="acts-top">
     <label class="fbtn pri" aria-busy={busy}>
-      {busy ? 'Reading…' : 'Add routes: GPX or FIT'}<input type="file" accept=".gpx,.fit" multiple disabled={busy} onchange={onAdd} />
+      {busy ? 'Reading…' : 'Add GPX or FIT files'}<input type="file" accept=".gpx,.fit" multiple disabled={busy} onchange={onAdd} />
     </label>
     <button
       class="fbtn"
@@ -190,7 +190,7 @@
         pasteOpen = false;
       }}
     >
-      {linkOpen ? 'Close link' : 'Add from MyWhoosh link'}
+      {linkOpen ? 'Close MyWhoosh link' : 'Add from MyWhoosh link'}
     </button>
     <button
       class="fbtn"
@@ -201,7 +201,7 @@
         linkOpen = false;
       }}
     >
-      {pasteOpen ? 'Close paste' : 'Paste route profile (JSON)'}
+      {pasteOpen ? 'Close Rouvy paste' : 'Add from Rouvy (paste JSON)'}
     </button>
   </div>
   <div class="msg">
@@ -239,7 +239,7 @@
 
 {#if pasteOpen}
   <section class="band" id="paste">
-    <h2>Paste a route profile</h2>
+    <h2>Add a Rouvy route</h2>
     <form class="paste" onsubmit={onPaste}>
       <div class="help">
         <p class="mut small">
@@ -249,9 +249,9 @@
           RaceWingman is not affiliated with or endorsed by Rouvy. Only import routes you have access to, and only for your own use.
         </p>
       </div>
-      <label>Route name <input type="text" bind:value={pasteName} placeholder="Pasted route" /></label>
+      <label>Route name <input type="text" bind:value={pasteName} placeholder="Rouvy route" /></label>
       <label>
-        Geometry response
+        Rouvy geometry JSON
         <textarea
           rows="6"
           use:focus
@@ -271,8 +271,8 @@
   <section class="band">
     {#if !v.routes.length}
       <p class="mut">
-        No routes yet. Add a GPX of the race course, or a FIT of a ride on it (only distance and elevation are used). Routes stay here, so
-        next time you just pick one.
+        No routes yet. Add a GPX of the race course or a FIT of a ride on it, or import one from MyWhoosh or Rouvy (only distance and
+        elevation are used). Routes stay here, so next time you just pick one.
       </p>
     {:else}
       {#snippet clearAll()}
